@@ -19,7 +19,7 @@ export interface paths {
         put?: never;
         /**
          * Schedule a walk
-         * @description Books a walk for the given dogs. On success the walk is persisted and a WalkScheduled event is guaranteed to be published - never one without the other.
+         * @description Books a walk for the given dogs. On success the walk is persisted and a WalkScheduled event is guaranteed to be published - never one without the other. Empty notes are the same as none.
          */
         post: operations["scheduleWalk"];
         delete?: never;
@@ -48,8 +48,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Reschedule or amend a walk
-         * @description Changes the given fields of a walk that is still scheduled; fields left out are unchanged. A walk that has started, completed or been cancelled cannot be amended.
+         * Reschedule or amend a walk, or write up a completed one
+         * @description Changes the given fields of a walk; fields left out are unchanged. The booking (scheduled_at, duration_minutes, dog_ids, notes) can only be amended while the walk is still scheduled. When scheduled_at, duration_minutes or dog_ids takes a new value a WalkRescheduled event is guaranteed to be published; a change to the notes alone, or to the values the walk already has, publishes nothing. completion_notes can only be set, corrected or cleared once the walk is completed.
          */
         patch: operations["updateWalk"];
         trace?: never;
@@ -89,7 +89,7 @@ export interface paths {
         put?: never;
         /**
          * Complete a walk
-         * @description Marks a scheduled or in-progress walk as completed, records completed_at, and guarantees a WalkCompleted event.
+         * @description Marks a scheduled or in-progress walk as completed, records completed_at, and guarantees a WalkCompleted event. Say how the walk went in completion_notes, which leaves the booking notes as they were.
          */
         post: operations["completeWalk"];
         delete?: never;
@@ -125,7 +125,7 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         Problem: {
-            /** @description Machine-readable reason, lower_snake_case (e.g. invalid_walk, walk_not_found, walk_not_scheduled, walk_already_closed, unauthenticated). */
+            /** @description Machine-readable reason, lower_snake_case (e.g. invalid_walk, walk_not_found, walk_not_scheduled, walk_not_completed, walk_already_closed, unauthenticated). */
             error_code: string;
             /** @description Human-readable explanation of the failure. */
             message: string;
@@ -139,7 +139,10 @@ export interface components {
             dog_ids: string[];
             /** @enum {string} */
             status: "scheduled" | "in_progress" | "completed" | "cancelled";
+            /** @description Instructions for the walk, written when it is booked. */
             notes?: string;
+            /** @description How the walk went, written when it is completed or afterwards. */
+            completion_notes?: string;
             /** Format: date-time */
             started_at?: string;
             /** Format: date-time */
@@ -161,15 +164,23 @@ export interface components {
             dog_ids: string[];
             notes?: string;
         };
-        /** @description Fields left out are unchanged. An empty notes clears them, so they are then absent from the walk. */
+        /** @description Fields left out are unchanged. An empty notes or completion_notes clears them, so they are then absent from the walk. */
         UpdateWalkRequest: {
             /** Format: date-time */
             scheduled_at?: string;
             duration_minutes?: number;
             dog_ids?: string[];
             notes?: string;
+            completion_notes?: string;
         };
+        /** @description An empty notes or completion_notes is the same as leaving it out. */
         CompleteWalkRequest: {
+            /** @description How the walk went. */
+            completion_notes?: string;
+            /**
+             * @deprecated
+             * @description Replaces the walk's booking notes. Kept for existing callers; use completion_notes, which does not.
+             */
             notes?: string;
         };
         CancelWalkRequest: {
@@ -323,7 +334,7 @@ export interface operations {
                     "application/json": components["schemas"]["Walk"];
                 };
             };
-            /** @description Invalid update - no dog_ids, a dog_id that is not one of the walker's dogs, or a duration_minutes below 1. */
+            /** @description Invalid update - no dog_ids, a dog_id that is not one of the walker's dogs, a duration_minutes below 1, or completion_notes that are not text. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -334,7 +345,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["WalkNotFound"];
-            /** @description The walk is no longer scheduled, so it cannot be amended. */
+            /** @description The walk is not in a status that allows the change - a booking field on a walk that is no longer scheduled, or completion_notes on a walk that is not completed. Nothing is changed. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -402,7 +413,7 @@ export interface operations {
                     "application/json": components["schemas"]["Walk"];
                 };
             };
-            /** @description Invalid completion - notes that are not text, or a body that is not JSON. */
+            /** @description Invalid completion - notes or completion_notes that are not text, or a body that is not JSON. */
             400: {
                 headers: {
                     [name: string]: unknown;

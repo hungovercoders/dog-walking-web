@@ -22,11 +22,12 @@
 	const open = $derived(isOpen(walk.status));
 	const names = $derived(party.dogs.map((d) => d.name).join(', '));
 	const label = $derived(`${formatTime(walk.scheduled_at, data.locale, data.tz)} walk with ${names}`);
-	const failed = $derived(form?.values as { form?: string; field?: string } | undefined);
+	const failed = $derived(form?.values as { form?: string; field?: string; completion_notes?: string } | undefined);
 	const reason = $derived(reasonLabel(walk.cancellation_reason));
 
 	let sheet = $state<CancelSheet>();
 	let editing = $state(false);
+	let reporting = $state(false);
 	// False on the server and during hydration, so both render the no-JS
 	// fallback alike; true once the page is interactive and the sheet works.
 	let mounted = $state(false);
@@ -35,6 +36,9 @@
 	});
 	$effect(() => {
 		if (data.editRequested || failed?.form === 'update') editing = true;
+	});
+	$effect(() => {
+		if (failed?.form === 'report') reporting = true;
 	});
 
 	function openCancel(e: MouseEvent) {
@@ -50,7 +54,7 @@
 	<h1>{formatDateTime(walk.scheduled_at, data.locale, data.tz)}</h1>
 	<Status status={walk.status} />
 </div>
-{#if form?.message && failed?.form !== 'update' && failed?.form !== 'cancel'}<p class="problem" role="alert">{form.message}</p>{/if}
+{#if form?.message && failed?.form !== 'update' && failed?.form !== 'cancel' && failed?.form !== 'report'}<p class="problem" role="alert">{form.message}</p>{/if}
 
 {#if walk.status === 'in_progress' && walk.started_at}
 	<section class="card hero" aria-label="Walk in progress">
@@ -60,7 +64,7 @@
 
 <section class="card">
 	<div><strong>{formatDuration(walk.duration_minutes)}</strong> with {names}</div>
-	{#if walk.notes}<p>{walk.notes}</p>{/if}
+	{#if walk.notes}<p class="notes">{walk.notes}</p>{/if}
 	<div class="meta stack-sm">
 		{#if walk.started_at}<div>Started {formatDateTime(walk.started_at, data.locale, data.tz)}</div>{/if}
 		{#if walk.completed_at}<div>Completed {formatDateTime(walk.completed_at, data.locale, data.tz)}</div>{/if}
@@ -70,6 +74,21 @@
 		<div class="actions"><a class="button secondary" href="/walks/new?from={walk.walk_id}"><Icon name="repeat" />Book again</a></div>
 	{/if}
 </section>
+
+{#if walk.status === 'completed'}
+	<h2 class="section-label">How it went</h2>
+	{#if walk.completion_notes}<section class="card"><p class="notes">{walk.completion_notes}</p></section>{/if}
+	<details class="collapse section" bind:open={reporting}>
+		<summary><span><Icon name="edit" /> {walk.completion_notes ? 'Edit the report' : 'Add a report'}</span><span class="chev"><Icon name="right" /></span></summary>
+		<div class="collapse-body">
+			{#if form?.message && failed?.form === 'report'}<p class="problem" role="alert">{form.message}</p>{/if}
+			<form class="stack" method="POST" action="?/report" use:enhance={feedback({ success: 'Report saved', reset: false, after: (r) => { if (r.type === 'success') reporting = false; } })}>
+				<label>How did it go? <textarea name="completion_notes">{failed?.completion_notes ?? walk.completion_notes ?? ''}</textarea></label>
+				<div class="actions"><button>Save report</button></div>
+			</form>
+		</div>
+	</details>
+{/if}
 
 <h2 class="section-label">Dogs</h2>
 {#each party.dogs as d (d.id)}
@@ -165,10 +184,10 @@
 			<details class="complete-panel">
 				<summary class="button block"><Icon name="check" />Complete walk</summary>
 				<form class="stack" method="POST" action="?/complete" use:enhance={feedback({ success: 'Walk completed' })}>
-					<label>How did it go? <textarea name="notes" placeholder="Optional notes"></textarea></label>
+					<label>How did it go? <textarea name="completion_notes" placeholder="Optional report"></textarea></label>
 					<div class="actions">
 						<button><Icon name="check" />Save</button>
-						<button class="secondary" name="skip" value="1">Skip notes</button>
+						<button class="secondary" name="skip" value="1">Skip report</button>
 					</div>
 				</form>
 			</details>
@@ -182,4 +201,5 @@
 	.complete-panel[open] { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--space-3); }
 	.complete-panel[open] > summary { margin-bottom: var(--space-3); }
 	h3 .meta { font-weight: 400; }
+	.notes { white-space: pre-line; }
 </style>

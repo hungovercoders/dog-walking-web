@@ -78,6 +78,7 @@
 	</div>
 	<div class="meta">{meta}</div>
 	{#if walk.notes}<div class="meta">{walk.notes}</div>{/if}
+	{#if walk.completion_notes}<div class="meta">How it went: {walk.completion_notes}</div>{/if}
 	{#each cautions as c (c.id)}
 		<div class="meta caution-line"><span class="caution"><Icon name="alert" /></span> {c.name}: {c.dog?.notes}</div>
 	{/each}

@@ -14,7 +14,7 @@ owns none of their contracts.
 | **dog-walking-web** (this) | the UI, built against the pinned contracts and their mocks |
 
 `contracts.lock` names the released contract surface this app is built
-against (`clients/v1.0.0`, `walks/v1.0.0`, with the commit sha of each).
+against (`clients/v1.1.0`, `walks/v1.1.0`, with the commit sha of each).
 `task contracts:fetch` resolves it into read-only `.contracts/<service>/`;
 `task types:generate` turns the pinned OpenAPI into the TypeScript under
 `src/lib/api/generated/`, which is committed so the app builds without the
@@ -60,8 +60,8 @@ task dev:mocks         # npm run dev with the two mock URLs and API_DEV_BEARER=m
 task mocks:down
 ```
 
-`task dev:mocks` sets `API_CLIENTS_URL=http://localhost:8585/rest/Clients+API/1.0.0`,
-`API_WALKS_URL=http://localhost:8585/rest/Walks+API/1.0.0` and
+`task dev:mocks` sets `API_CLIENTS_URL=http://localhost:8585/rest/Clients+API/1.1.0`,
+`API_WALKS_URL=http://localhost:8585/rest/Walks+API/1.1.0` and
 `API_DEV_BEARER=mock` (the mocks accept any token).
 
 What the mocks can and cannot show:
@@ -109,16 +109,20 @@ can be reviewed as pictures:
 2. seeds a demo week through the public API (`scripts/seed-demo.mjs`: three
    clients, four dogs, walks scheduled, in progress, completed and cancelled
    around today in Europe/London);
-3. starts the web app against it with `API_DEV_BEARER=test:walker-demo`;
+3. starts the web app against it with `API_DEV_BEARER=test:walker-demo`, and a
+   second copy as `test:walker-journeys`;
 4. runs Playwright (`e2e/`): full-page screenshots of Today, Walks, a walk in
-   progress, the schedule form, Clients, a client and a dog at 390×844 and
+   progress and a completed one, the schedule form, Clients, a client and a dog at 390×844 and
    1280×800, light and dark, into `e2e/screenshots/`; and an axe check
    (`@axe-core/playwright`, WCAG 2.1 A/AA) that fails on serious or critical
-   violations.
+   violations; and the walker's journeys (`e2e/journeys.spec.ts`): adding a
+   client and dog, then scheduling, starting, completing, cancelling and
+   rescheduling walks through the real forms, once with JavaScript off.
 
 ```sh
 task screens                                   # everything
 PW_ARGS=e2e/a11y.spec.ts task screens          # just the axe check
+PW_ARGS=e2e/journeys.spec.ts task screens      # just the journeys
 API_PORT=8797 WEB_PORT=5299 task screens       # when 8787/5199 are taken
 ```
 

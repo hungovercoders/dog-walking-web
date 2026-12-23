@@ -10,8 +10,8 @@ import { createClientsApi } from '../src/lib/api/clients';
 import { createWalksApi } from '../src/lib/api/walks';
 
 const base = process.env.MOCKS_BASE_URL;
-const clientsBase = `${base}/Clients+API/1.0.0`;
-const walksBase = `${base}/Walks+API/1.0.0`;
+const clientsBase = `${base}/Clients+API/1.1.0`;
+const walksBase = `${base}/Walks+API/1.1.0`;
 
 // Fixture ids from the spec repo's mocks/*.rest.examples.yaml
 const ALICE = '11111111-1111-4111-8111-111111111111';

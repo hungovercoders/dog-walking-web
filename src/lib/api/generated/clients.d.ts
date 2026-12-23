@@ -19,7 +19,7 @@ export interface paths {
         put?: never;
         /**
          * Add a client
-         * @description Adds a client to the signed-in walker's roster.
+         * @description Adds a client to the signed-in walker's roster. An empty phone, address or notes is the same as leaving it out.
          */
         post: operations["createClient"];
         delete?: never;
@@ -73,7 +73,7 @@ export interface paths {
         put?: never;
         /**
          * Add a dog
-         * @description Adds a dog to one of the walker's clients.
+         * @description Adds a dog to one of the walker's clients. An empty breed or notes is the same as leaving it out.
          */
         post: operations["createDog"];
         delete?: never;

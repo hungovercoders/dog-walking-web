@@ -73,12 +73,12 @@ export const actions: Actions = {
 	},
 	complete: async (event) => {
 		const data = await event.request.formData();
-		// "Skip notes" completes without them even if the field has text.
-		const notes = data.has('skip') ? undefined : str(data, 'notes');
+		// "Skip" completes without a report even if the field has text.
+		const completion_notes = data.has('skip') ? undefined : str(data, 'completion_notes');
 		const { walks } = await api(event);
 		const res = await walks.POST('/walks/{walk_id}/complete', {
 			params: { path: { walk_id: event.params.walk_id } },
-			body: notes ? { notes } : {}
+			body: completion_notes ? { completion_notes } : {}
 		});
 		if (res.response.status === 409) {
 			const notice = await raceNotice(walks, event.params.walk_id, 'complete');
@@ -86,6 +86,18 @@ export const actions: Actions = {
 		}
 		if (res.error || !res.data) return actionFail(res.response.status, res.error, { form: 'complete' });
 		afterAction(event);
+	},
+	report: async (event) => {
+		const data = await event.request.formData();
+		// Emptied text is sent as "" so the API clears the report.
+		const completion_notes = patchField(data, 'completion_notes') ?? '';
+		const { walks } = await api(event);
+		const res = await walks.PATCH('/walks/{walk_id}', {
+			params: { path: { walk_id: event.params.walk_id } },
+			body: { completion_notes }
+		});
+		if (res.error || !res.data) return actionFail(res.response.status, res.error, { form: 'report', completion_notes });
+		return { reported: true };
 	},
 	cancel: async (event) => {
 		const data = await event.request.formData();
