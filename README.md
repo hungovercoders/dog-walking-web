@@ -23,7 +23,7 @@ tags a new version; green minors auto-merge.
 
 ## Sign-in
 
-Every page except `/sign-in` and `/sign-up` needs a session. Sign-in is
+Every page except `/sign-in`, `/sign-up` and `/privacy` needs a session. Sign-in is
 [Clerk](https://clerk.com) via `svelte-clerk`: the server hook authenticates
 each request, load functions take the session token and send it to the API
 as `Authorization: Bearer <token>`. The API, not this app, decides what the

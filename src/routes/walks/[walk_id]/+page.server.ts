@@ -1,8 +1,9 @@
-import { redirect } from '@sveltejs/kit';
+import { fail, redirect } from '@sveltejs/kit';
 import { actionFail, api, loadError, patchField, str } from '$lib/server/api';
+import { overlapWarning } from '$lib/server/overlap';
 import { loadRoster } from '$lib/server/roster';
 import { safeRedirectPath } from '$lib/server/redirect';
-import { CANCELLATION_REASONS, readTimeZone, zonedLocalToIso, type CancellationReason, type WalksApi } from '$lib/api';
+import { CANCELLATION_REASONS, isoToZonedLocal, readTimeZone, zonedLocalToIso, type CancellationReason, type WalksApi } from '$lib/api';
 import { alreadyDone } from '$lib/ui/feedback';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
 
@@ -42,23 +43,46 @@ export const actions: Actions = {
 		const scheduledLocal = str(data, 'scheduled_at');
 		const durationRaw = str(data, 'duration_minutes');
 		const dog_ids = data.getAll('dog_ids').map(String).filter(Boolean);
-		const scheduled_at = scheduledLocal ? zonedLocalToIso(scheduledLocal, readTimeZone(event.cookies)) : undefined;
+		const tz = readTimeZone(event.cookies);
+		const scheduled_at = scheduledLocal ? zonedLocalToIso(scheduledLocal, tz) : undefined;
+		// What was typed, so the form keeps it when there is something to put right.
+		const values = { form: 'update', scheduled_at: scheduledLocal, duration_minutes: durationRaw, dog_ids, notes: patchField(data, 'notes') };
 		if (scheduled_at === null) {
-			return actionFail(400, { error_code: 'invalid_walk', message: 'Pick a date and time.' }, { form: 'update', field: 'scheduled_at' });
+			return actionFail(400, { error_code: 'invalid_walk', message: 'Pick a date and time.' }, { ...values, field: 'scheduled_at' });
 		}
 		if (dog_ids.length === 0) {
-			return actionFail(400, { error_code: 'invalid_walk', message: 'Pick at least one dog.' }, { form: 'update', field: 'dog_ids' });
+			return actionFail(400, { error_code: 'invalid_walk', message: 'Pick at least one dog.' }, { ...values, field: 'dog_ids' });
 		}
 		const body = {
 			scheduled_at,
 			duration_minutes: durationRaw ? Number(durationRaw) : undefined,
 			dog_ids,
 			// Emptied notes are sent as "" so the API clears them.
-			notes: patchField(data, 'notes')
+			notes: values.notes
 		};
-		const { walks } = await api(event);
-		const res = await walks.PATCH('/walks/{walk_id}', { params: { path: { walk_id: event.params.walk_id } }, body });
-		if (res.error || !res.data) return actionFail(res.response.status, res.error, { form: 'update' });
+		const apis = await api(event);
+		const { walks } = apis;
+		const path = { walk_id: event.params.walk_id };
+
+		// Only a change of time, length or dogs can cause a clash: editing the
+		// notes of a walk that already overlaps one should not warn again.
+		const current = (await walks.GET('/walks/{walk_id}', { params: { path } })).data;
+		if (current) {
+			const booking = {
+				walk_id: current.walk_id,
+				scheduled_at: scheduled_at ?? current.scheduled_at,
+				duration_minutes: body.duration_minutes ?? current.duration_minutes,
+				dog_ids
+			};
+			const moved =
+				(scheduledLocal !== undefined && scheduledLocal !== isoToZonedLocal(current.scheduled_at, tz)) ||
+				booking.duration_minutes !== current.duration_minutes ||
+				dog_ids.some((id) => !current.dog_ids.includes(id));
+			const overlap = moved ? await overlapWarning(event, apis, booking, str(data, 'accept_overlap')) : null;
+			if (overlap) return fail(409, { message: undefined, overlap, values });
+		}
+		const res = await walks.PATCH('/walks/{walk_id}', { params: { path }, body });
+		if (res.error || !res.data) return actionFail(res.response.status, res.error, values);
 		return { updated: true };
 	},
 	start: async (event) => {

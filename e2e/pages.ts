@@ -22,7 +22,8 @@ export const pages: { name: string; path: string }[] = [
 	{ name: 'walk-new', path: '/walks/new' },
 	{ name: 'clients', path: '/clients' },
 	{ name: 'client-detail', path: `/clients/${seed.clients.alice}` },
-	{ name: 'dog-detail', path: `/dogs/${seed.dogs.pepper}` }
+	{ name: 'dog-detail', path: `/dogs/${seed.dogs.pepper}` },
+	{ name: 'privacy', path: '/privacy' }
 ];
 
 export const viewports = {

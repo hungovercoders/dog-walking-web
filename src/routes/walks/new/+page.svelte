@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import OverlapWarning from '$lib/ui/OverlapWarning.svelte';
 	import EmptyState from '$lib/ui/EmptyState.svelte';
 	import Icon from '$lib/ui/Icon.svelte';
 	import { feedback } from '$lib/ui/enhance';
@@ -45,7 +46,7 @@
 {#if data.dogs.length === 0}
 	<EmptyState message="You need a dog before you can schedule a walk." href="/clients" action="Add a client and their dogs" />
 {:else}
-	{#if form?.message}<p class="problem" id={errorId} role="alert">{form.message}</p>{/if}
+	{#if form && 'message' in form && form.message}<p class="problem" id={errorId} role="alert">{form.message}</p>{/if}
 	<form
 		class="stack card"
 		method="POST"
@@ -95,6 +96,7 @@
 
 		<label>Notes <textarea name="notes" placeholder="Meeting point, route, anything to remember">{v.notes ?? ''}</textarea></label>
 		<div class="actions"><button class="block"><Icon name="calendar" />Schedule walk</button></div>
+		{#if form && 'overlap' in form && form.overlap}<OverlapWarning {...form.overlap} action="Schedule anyway" />{/if}
 	</form>
 {/if}
 

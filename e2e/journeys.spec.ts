@@ -142,6 +142,53 @@ test('reschedule a walk', async ({ page }) => {
 	await expect(page.locator('main')).toContainText('1h 30m with Mover');
 });
 
+test('warns about an overlapping walk, and books it anyway if asked', async ({ page }) => {
+	const { dog } = await clientWithDog('Early');
+	await clientWithDog('Other');
+	await create('/walks', { scheduled_at: `${seed.today}T06:00:00Z`, duration_minutes: 60, dog_ids: [dog.dog_id] });
+	await page.goto('/walks/new');
+	await ready(page);
+	await page.getByLabel('When').fill(`${seed.today}T06:30`);
+	await tick(page, 'Other');
+	await page.getByRole('button', { name: 'Schedule walk' }).click();
+	await expect(page.getByRole('alert')).toContainText(/Overlaps your .*06:00 walk with Early/);
+	await page.getByRole('button', { name: 'Schedule anyway' }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toContainText('06:30');
+
+	// Moving it to start as the other ends is not a clash.
+	await page.locator('#reschedule > summary').click();
+	await page.getByLabel('When').fill(`${seed.today}T07:00`);
+	await page.getByRole('button', { name: 'Save changes' }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toContainText('07:00');
+	// Moving it back is, and what was typed stays in the form.
+	await page.locator('#reschedule > summary').click();
+	await page.getByLabel('When').fill(`${seed.today}T06:45`);
+	await page.getByRole('button', { name: 'Save changes' }).click();
+	await expect(page.getByRole('alert')).toContainText('Early');
+	await expect(page.getByLabel('When')).toHaveValue(`${seed.today}T06:45`);
+	await page.getByRole('button', { name: 'Save anyway' }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toContainText('06:45');
+});
+
+test('a completed walk offers an update for its client', async ({ page }) => {
+	const { client, dog } = await clientWithDog('Newsy');
+	await fetch(`${api}/clients/${client.client_id}`, {
+		method: 'PATCH',
+		headers: { ...headers, 'content-type': 'application/json' },
+		body: JSON.stringify({ phone: '029 2000 0000' })
+	});
+	const walk = await walkToday(dog.dog_id, 'Key safe 1234');
+	await create(`/walks/${walk.walk_id}/complete`, { completion_notes: 'Found a stick.' });
+	await page.goto(`/walks/${walk.walk_id}`);
+	await ready(page);
+	await page.locator('summary', { hasText: 'Send update to' }).click();
+	const message = page.getByLabel('Message');
+	await expect(message).toHaveValue('Newsy had a 45 min walk today. Found a stick.');
+	await message.fill('All good & happy');
+	const panel = page.locator('details', { hasText: 'Send update to' });
+	await expect(panel.getByRole('link', { name: 'Text' })).toHaveAttribute('href', 'sms:02920000000?&body=All%20good%20%26%20happy');
+});
+
 test('a client whose dog has an open walk is not removed, and the page says why', async ({ page }) => {
 	const { client, dog } = await clientWithDog('Booked');
 	await walkToday(dog.dog_id);
@@ -159,11 +206,17 @@ test.describe('without JavaScript', () => {
 
 	test('schedule a walk and complete it', async ({ page }) => {
 		await clientWithDog('Plain');
+		const { dog } = await clientWithDog('Blocker');
+		await create('/walks', { scheduled_at: `${seed.today}T19:00:00Z`, duration_minutes: 30, dog_ids: [dog.dog_id] });
 		await page.goto('/walks/new');
-		await page.getByLabel('When').fill(`${seed.today}T16:00`);
+		await page.getByLabel('When').fill(`${seed.today}T19:15`);
 		await tick(page, 'Plain');
 		await page.getByRole('button', { name: 'Schedule walk' }).click();
-		await expect(page.getByRole('heading', { level: 1 })).toContainText('16:00');
+		// The warning keeps what was entered, and has its own button.
+		await expect(page.getByRole('alert')).toContainText('Blocker');
+		await page.getByLabel('When').fill(`${seed.today}T20:00`);
+		await page.getByRole('button', { name: 'Schedule walk' }).click();
+		await expect(page.getByRole('heading', { level: 1 })).toContainText('20:00');
 		await page.getByRole('button', { name: 'Start walk' }).click();
 		await page.locator('summary', { hasText: 'Complete walk' }).click();
 		await page.getByLabel('How did it go?').fill('All fine');
