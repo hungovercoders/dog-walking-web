@@ -7,6 +7,9 @@ const clerk = 'https://clerk.placeholder.invalid';
 const config = {
 	preprocess: vitePreprocess(),
 	kit: {
+		// Registered by src/routes/+layout.svelte, and not by `vite dev`, where there
+		// are no built files for it to keep.
+		serviceWorker: { register: false },
 		// What a page may load. SvelteKit adds a nonce for its own inline scripts.
 		// The Clerk sources are the ones its documentation lists:
 		// https://clerk.com/docs/guides/secure/best-practices/csp-headers

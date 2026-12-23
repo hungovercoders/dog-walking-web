@@ -2,6 +2,8 @@ import type { ActionResult, SubmitFunction } from '@sveltejs/kit';
 import { toasts } from './toasts.svelte';
 import { toastFor, type ResultLike } from './feedback';
 
+const OFFLINE = { kind: 'error', text: 'You’re offline. Nothing was changed: this needs a connection.' } as const;
+
 export interface FeedbackOptions {
 	/** Toast shown when the action succeeds or redirects. */
 	success?: string;
@@ -23,6 +25,11 @@ export interface FeedbackOptions {
  */
 export function feedback(opts: FeedbackOptions = {}): SubmitFunction {
 	return ({ formElement, submitter, cancel }) => {
+		if (!navigator.onLine) {
+			cancel();
+			toasts.push(OFFLINE);
+			return;
+		}
 		if (opts.confirm && !confirm(opts.confirm)) {
 			cancel();
 			return;
@@ -35,16 +42,26 @@ export function feedback(opts: FeedbackOptions = {}): SubmitFunction {
 		if (button) button.disabled = true;
 		const spinner = setTimeout(() => button?.classList.add('pending'), 300);
 
-		return async ({ result, update }) => {
-			clearTimeout(spinner);
-			const toast = toastFor(result as ResultLike, opts.success, opts.toastErrors);
-			if (toast) toasts.push(toast);
-			await update({ reset: opts.reset ?? true });
+		const settle = () => {
 			formElement.removeAttribute('aria-busy');
 			if (button) {
 				button.disabled = false;
 				button.classList.remove('pending');
 			}
+		};
+
+		return async ({ result, update }) => {
+			clearTimeout(spinner);
+			// The request never got there. Stay on the page, which may be all there is to read.
+			if (result.type === 'error' && result.error instanceof TypeError) {
+				toasts.push(OFFLINE);
+				settle();
+				return;
+			}
+			const toast = toastFor(result as ResultLike, opts.success, opts.toastErrors);
+			if (toast) toasts.push(toast);
+			await update({ reset: opts.reset ?? true });
+			settle();
 			opts.after?.(result);
 		};
 	};
