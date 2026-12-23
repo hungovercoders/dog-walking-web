@@ -24,7 +24,8 @@ jobs:
   preview:
     # Secrets are not available to pull requests from forks.
     if: github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
+    # The newest Ubuntu the pinned Playwright can install a browser on.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
