@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { CANCELLATION_REASONS, formatAge, formatDateTime, formatDuration, formatTime, isoToZonedLocal } from '$lib/api';
+	import { CANCELLATION_REASONS, formatAge, formatDateTime, formatDuration, formatTime, isoToZonedLocal, localDayKey } from '$lib/api';
 	import CancelSheet from '$lib/components/CancelSheet.svelte';
 	import EmergencyCard from '$lib/components/EmergencyCard.svelte';
 	import SendUpdate from '$lib/components/SendUpdate.svelte';
@@ -13,6 +13,7 @@
 	import { dialable, mapsUrl } from '$lib/ui/clients';
 	import { feedback } from '$lib/ui/enhance';
 	import { joinMeta } from '$lib/ui/format';
+	import { LIMITS } from '$lib/ui/limits';
 	import { buildRoster, dogsByClient, walkParty } from '$lib/ui/roster';
 	import { walkUpdates } from '$lib/ui/summary';
 	import { isOpen, reasonLabel, undoAction, undoLabel } from '$lib/ui/walk';
@@ -77,6 +78,7 @@
 <section class="card">
 	<div><strong>{formatDuration(walk.duration_minutes)}</strong> with {names}</div>
 	{#if walk.notes}<p class="notes">{walk.notes}</p>{/if}
+	{#if walk.series_id}<p class="series"><Icon name="repeat" /> <a href="/series/{walk.series_id}?from={localDayKey(walk.scheduled_at, data.tz)}">Repeats every week</a></p>{/if}
 	<div class="meta stack-sm">
 		{#if walk.started_at}<div>Started {formatDateTime(walk.started_at, data.locale, data.tz)}</div>{/if}
 		{#if walk.completed_at}<div>Completed {formatDateTime(walk.completed_at, data.locale, data.tz)}</div>{/if}
@@ -102,7 +104,7 @@
 		<div class="collapse-body">
 			{#if form?.message && failed?.form === 'report'}<p class="problem" role="alert">{form.message}</p>{/if}
 			<form class="stack" method="POST" action="?/report" use:enhance={feedback({ success: 'Report saved', reset: false, after: (r) => { if (r.type === 'success') reporting = false; } })}>
-				<label>How did it go? <textarea name="completion_notes">{failed?.completion_notes ?? walk.completion_notes ?? ''}</textarea></label>
+				<label>How did it go? <textarea name="completion_notes" maxlength={LIMITS.notes}>{failed?.completion_notes ?? walk.completion_notes ?? ''}</textarea></label>
 				<div class="actions"><button>Save report</button></div>
 			</form>
 		</div>
@@ -151,12 +153,13 @@
 		<summary><span><Icon name="edit" /> Reschedule or change</span><span class="chev"><Icon name="right" /></span></summary>
 		<div class="collapse-body">
 			{#if form?.message && failed?.form === 'update'}<p class="problem" id="update-error" role="alert">{form.message}</p>{/if}
+			{#if walk.series_id}<p class="meta">This changes only this walk. <a href="/series/{walk.series_id}?from={localDayKey(walk.scheduled_at, data.tz)}">Change this and all later ones</a></p>{/if}
 			<form class="stack" method="POST" action="?/update" use:enhance={feedback({ success: 'Walk updated', reset: false, after: (r) => { if (r.type === 'success') editing = false; } })}>
 				<label>When
 					<input type="datetime-local" name="scheduled_at" value={edit?.scheduled_at ?? isoToZonedLocal(walk.scheduled_at, data.tz)}
 						aria-invalid={failed?.field === 'scheduled_at' ? 'true' : undefined} aria-describedby={failed?.field === 'scheduled_at' ? 'update-error' : undefined} />
 				</label>
-				<label>Duration (minutes) <input type="number" name="duration_minutes" min="1" value={edit?.duration_minutes ?? walk.duration_minutes} /></label>
+				<label>Duration (minutes) <input type="number" name="duration_minutes" min="1" max={LIMITS.duration} value={edit?.duration_minutes ?? walk.duration_minutes} /></label>
 				<fieldset aria-describedby={failed?.field === 'dog_ids' ? 'update-error' : undefined}>
 					<legend>Dogs</legend>
 					{#each pickerGroups as group (group.client?.client_id ?? 'none')}
@@ -166,7 +169,7 @@
 						{/each}
 					{/each}
 				</fieldset>
-				<label>Notes <textarea name="notes">{edit?.notes ?? walk.notes ?? ''}</textarea></label>
+				<label>Notes <textarea name="notes" maxlength={LIMITS.notes}>{edit?.notes ?? walk.notes ?? ''}</textarea></label>
 				<div class="actions"><button>Save changes</button></div>
 				{#if overlap}<OverlapWarning {...overlap} action="Save anyway" />{/if}
 			</form>
@@ -211,7 +214,7 @@
 			<details class="complete-panel">
 				<summary class="button block"><Icon name="check" />Complete walk</summary>
 				<form class="stack" method="POST" action="?/complete" use:enhance={feedback({ success: 'Walk completed', undo: takeBack })}>
-					<label>How did it go? <textarea name="completion_notes" placeholder="Optional report"></textarea></label>
+					<label>How did it go? <textarea name="completion_notes" maxlength={LIMITS.notes} placeholder="Optional report"></textarea></label>
 					<div class="actions">
 						<button><Icon name="check" />Save</button>
 						<button class="secondary" name="skip" value="1">Skip report</button>
@@ -228,5 +231,6 @@
 	.complete-panel[open] { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--space-3); }
 	.complete-panel[open] > summary { margin-bottom: var(--space-3); }
 	h3 .meta { font-weight: 400; }
+	.series { display: flex; align-items: center; gap: var(--space-1); }
 	.notes { white-space: pre-line; }
 </style>

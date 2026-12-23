@@ -49,7 +49,7 @@ export interface paths {
         head?: never;
         /**
          * Reschedule or amend a walk, or write up a completed one
-         * @description Changes the given fields of a walk; fields left out are unchanged. The booking (scheduled_at, duration_minutes, dog_ids, notes) can only be amended while the walk is still scheduled. When scheduled_at, duration_minutes or dog_ids takes a new value a WalkRescheduled event is guaranteed to be published; a change to the notes alone, or to the values the walk already has, publishes nothing. completion_notes can only be set, corrected or cleared once the walk is completed.
+         * @description Changes the given fields of a walk; fields left out are unchanged. The booking (scheduled_at, duration_minutes, dog_ids, notes) can only be amended while the walk is still scheduled. When scheduled_at, duration_minutes or dog_ids takes a new value a WalkRescheduled event is guaranteed to be published; a change to the notes alone, or to the values the walk already has, publishes nothing. completion_notes can only be set, corrected or cleared once the walk is completed. A walk of a series whose booking is given here no longer follows the series: updateSeries leaves it as it is.
          */
         patch: operations["updateWalk"];
         trace?: never;
@@ -142,12 +142,128 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List series
+         * @description The walker's series, earliest start_time first. Those that have ended are left out unless include_ended is true.
+         */
+        get: operations["listSeries"];
+        put?: never;
+        /**
+         * Book a walk that repeats every week
+         * @description Books a walk at start_time on each of the given weekdays, from start_date until end_date, or until it is ended when there is none. start_time is the time on the clock in time_zone, so a 09:00 walk stays at 09:00 when the clocks change. Walks are made for the first 8 weeks at once, and after that for the 8 weeks ahead of today as the days pass. Each is an ordinary walk carrying the series_id, with its own WalkScheduled event, and is started, completed and cancelled like any other. No walk is made for a time already past.
+         */
+        post: operations["createSeries"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/series/{series_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                series_id: components["parameters"]["SeriesId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Fetch a series
+         * @description Returns the series as it now stands. Its walks are found with listWalks.
+         */
+        get: operations["getSeries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change this walk and all later ones
+         * @description Changes the given fields of the series for its walks on and after the from date; fields left out are unchanged. Walks before that date stay as they are, and so do started and closed walks, and walks whose booking was changed on its own with updateWalk. A scheduled walk whose day is still in the series takes the new values, with a WalkRescheduled event when it moves. One whose day no longer is gets cancelled for the given reason, with a WalkCancelled event, and days added get new walks.
+         */
+        patch: operations["updateSeries"];
+        trace?: never;
+    };
+    "/series/{series_id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                series_id: components["parameters"]["SeriesId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel this walk and all later ones
+         * @description Ends the series the day before the from date. Every walk of the series still scheduled for that date or later is cancelled for the given reason, each with a WalkCancelled event, and no more are made.
+         */
+        post: operations["endSeries"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/series/{series_id}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                series_id: components["parameters"]["SeriesId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause a series between two dates
+         * @description For a holiday. Every walk of the series still scheduled between the two dates, both included, is cancelled for the given reason, each with a WalkCancelled event, and none are made for those dates.
+         */
+        post: operations["pauseSeries"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/series/{series_id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                series_id: components["parameters"]["SeriesId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take up a paused series again
+         * @description Lifts every pause from the given date on: one already running ends the day before, and later ones are removed. The walks they had cancelled are booked again as new walks.
+         */
+        post: operations["resumeSeries"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         Problem: {
-            /** @description Machine-readable reason, lower_snake_case (e.g. invalid_walk, walk_not_found, walk_not_scheduled, walk_not_completed, walk_already_closed, walk_not_reopenable, undo_expired, dog_not_bookable, unauthenticated). */
+            /** @description Machine-readable reason, lower_snake_case (e.g. invalid_walk, walk_not_found, walk_not_scheduled, walk_not_completed, walk_already_closed, walk_not_reopenable, undo_expired, dog_not_bookable, invalid_series, series_not_found, series_ended, unauthenticated). */
             error_code: string;
             /** @description Human-readable explanation of the failure. */
             message: string;
@@ -155,6 +271,11 @@ export interface components {
         Walk: {
             /** Format: uuid */
             walk_id: string;
+            /**
+             * Format: uuid
+             * @description The series the walk was made for; absent when it was booked on its own.
+             */
+            series_id?: string;
             /** Format: date-time */
             scheduled_at: string;
             duration_minutes: number;
@@ -211,10 +332,132 @@ export interface components {
             /** @enum {string} */
             reason: "client_request" | "walker_unavailable" | "bad_weather" | "dog_unwell";
         };
+        /** @description The days of the week it repeats on. */
+        Weekdays: ("monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday")[];
+        /** @description The time on the clock in the series' time zone, as HH:MM. */
+        StartTime: string;
+        /** @enum {string} */
+        CancellationReason: "client_request" | "walker_unavailable" | "bad_weather" | "dog_unwell";
+        Series: {
+            /** Format: uuid */
+            series_id: string;
+            weekdays: components["schemas"]["Weekdays"];
+            start_time: components["schemas"]["StartTime"];
+            /** @description The IANA time zone of start_time and of every date here, such as Europe/London. */
+            time_zone: string;
+            duration_minutes: number;
+            dog_ids: string[];
+            /** @description Instructions given to every walk of the series. */
+            notes?: string;
+            /** Format: date */
+            start_date: string;
+            /**
+             * Format: date
+             * @description The last day it can have a walk on; absent when it goes on until ended.
+             */
+            end_date?: string;
+            /** @description The pauses not over yet, earliest first. */
+            pauses: components["schemas"]["Pause"][];
+            /** Format: date-time */
+            created_at: string;
+        };
+        Pause: {
+            /**
+             * Format: date
+             * @description The first day without walks.
+             */
+            from: string;
+            /**
+             * Format: date
+             * @description The last day without walks.
+             */
+            to: string;
+        };
+        SeriesList: {
+            series: components["schemas"]["Series"][];
+        };
+        CreateSeriesRequest: {
+            weekdays: components["schemas"]["Weekdays"];
+            start_time: components["schemas"]["StartTime"];
+            /** @description An IANA time zone name, such as Europe/London. */
+            time_zone: string;
+            duration_minutes: number;
+            dog_ids: string[];
+            notes?: string;
+            /** Format: date */
+            start_date: string;
+            /** Format: date */
+            end_date?: string;
+        };
+        /** @description Fields left out are unchanged. Empty notes clear them, and an empty end_date lets the series go on until it is ended. */
+        UpdateSeriesRequest: {
+            /**
+             * Format: date
+             * @description The first day the change applies to. A date in the past means today.
+             */
+            from: string;
+            weekdays?: components["schemas"]["Weekdays"];
+            start_time?: components["schemas"]["StartTime"];
+            duration_minutes?: number;
+            dog_ids?: string[];
+            notes?: string;
+            end_date?: string | unknown | unknown;
+            /**
+             * @description Recorded on the walks whose day is no longer in the series.
+             * @default client_request
+             */
+            reason: components["schemas"]["CancellationReason"];
+        };
+        EndSeriesRequest: {
+            /**
+             * Format: date
+             * @description The first day without walks. A date in the past means today.
+             */
+            from: string;
+            reason: components["schemas"]["CancellationReason"];
+        };
+        PauseSeriesRequest: {
+            /**
+             * Format: date
+             * @description The first day without walks.
+             */
+            from: string;
+            /**
+             * Format: date
+             * @description The last day without walks.
+             */
+            to: string;
+            reason: components["schemas"]["CancellationReason"];
+        };
+        ResumeSeriesRequest: {
+            /**
+             * Format: date
+             * @description The first day with walks again. A date in the past means today.
+             */
+            from: string;
+        };
     };
     responses: {
         /** @description No valid session token was presented. */
         Unauthenticated: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description No such series for this walker. */
+        SeriesNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description The series has already ended (error_code series_ended). Nothing is changed. */
+        SeriesEnded: {
             headers: {
                 [name: string]: unknown;
             };
@@ -232,7 +475,9 @@ export interface components {
             };
         };
     };
-    parameters: never;
+    parameters: {
+        SeriesId: string;
+    };
     requestBodies: never;
     headers: never;
     pathItems: never;
@@ -308,7 +553,7 @@ export interface operations {
                     "application/json": components["schemas"]["Walk"];
                 };
             };
-            /** @description Invalid walk - no dog_ids, a dog_id that is not one of the walker's dogs or is an archived one, or a duration_minutes below 1. */
+            /** @description Invalid walk - no dog_ids, a dog_id that is not one of the walker's dogs or is an archived one, a duration_minutes outside 1 to 1440, more than 20 dogs, or notes over 4000 characters. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -368,7 +613,7 @@ export interface operations {
                     "application/json": components["schemas"]["Walk"];
                 };
             };
-            /** @description Invalid update - no dog_ids, a dog_id that is not one of the walker's dogs or is an archived one, a duration_minutes below 1, or completion_notes that are not text. */
+            /** @description Invalid update - no dog_ids, a dog_id that is not one of the walker's dogs or is an archived one, a duration_minutes outside 1 to 1440, more than 20 dogs, or notes or completion_notes that are not text or are over 4000 characters. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -447,7 +692,7 @@ export interface operations {
                     "application/json": components["schemas"]["Walk"];
                 };
             };
-            /** @description Invalid completion - notes or completion_notes that are not text, or a body that is not JSON. */
+            /** @description Invalid completion - notes or completion_notes that are not text or are over 4000 characters, or a body that is not JSON. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -546,6 +791,249 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
+        };
+    };
+    listSeries: {
+        parameters: {
+            query?: {
+                /** @description Also list series whose end_date has passed. */
+                include_ended?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The series. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeriesList"];
+                };
+            };
+            /** @description Malformed filter - an include_ended that is not true or false. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+        };
+    };
+    createSeries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSeriesRequest"];
+            };
+        };
+        responses: {
+            /** @description The series; its first walks are booked. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Series"];
+                };
+            };
+            /** @description Invalid series - no weekdays or a repeated one, a start_time that is not a time, a time_zone that is not an IANA name, an end_date before the start_date, a date outside the years 2000 to 2199, or dog_ids, a duration_minutes or notes that scheduleWalk would refuse. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+        };
+    };
+    getSeries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                series_id: components["parameters"]["SeriesId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The series. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Series"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["SeriesNotFound"];
+        };
+    };
+    updateSeries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                series_id: components["parameters"]["SeriesId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSeriesRequest"];
+            };
+        };
+        responses: {
+            /** @description The updated series; its later walks follow it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Series"];
+                };
+            };
+            /** @description Invalid update - a field createSeries would refuse, a reason outside the declared ones, or a from date later than the walks made so far. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["SeriesNotFound"];
+            409: components["responses"]["SeriesEnded"];
+        };
+    };
+    endSeries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                series_id: components["parameters"]["SeriesId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EndSeriesRequest"];
+            };
+        };
+        responses: {
+            /** @description The series, with its end_date. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Series"];
+                };
+            };
+            /** @description A from that is not a date, or a reason outside the declared ones. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["SeriesNotFound"];
+            409: components["responses"]["SeriesEnded"];
+        };
+    };
+    pauseSeries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                series_id: components["parameters"]["SeriesId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PauseSeriesRequest"];
+            };
+        };
+        responses: {
+            /** @description The series, with the pause. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Series"];
+                };
+            };
+            /** @description A from or to that is not a date, a to before the from, a reason outside the declared ones, or more than 20 pauses still to come. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["SeriesNotFound"];
+            409: components["responses"]["SeriesEnded"];
+        };
+    };
+    resumeSeries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                series_id: components["parameters"]["SeriesId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResumeSeriesRequest"];
+            };
+        };
+        responses: {
+            /** @description The series, without those pauses. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Series"];
+                };
+            };
+            /** @description A from that is not a date. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["SeriesNotFound"];
+            409: components["responses"]["SeriesEnded"];
         };
     };
 }

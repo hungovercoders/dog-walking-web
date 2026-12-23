@@ -8,9 +8,9 @@ describe('everything', () => {
 	it('takes archived records and every page of walks', async () => {
 		const get = vi.fn(async (path: string) => ({ response, data: path === '/dogs' ? { dogs: ['dog'] } : { clients: ['client'] } }));
 		const pages = [{ walks: [1, 2], next_cursor: 'more' }, { walks: [3] }];
-		const getWalks = vi.fn(async (_path: string, _options: unknown) => ({ response, data: pages.shift() }));
+		const getWalks = vi.fn(async (path: string, _options: unknown) => ({ response, data: path === '/series' ? { series: ['weekly'] } : pages.shift() }));
 		const copy = await everything({ GET: get } as unknown as ClientsApi, { GET: getWalks } as unknown as WalksApi);
-		expect(copy).toMatchObject({ clients: ['client'], dogs: ['dog'], walks: [1, 2, 3] });
+		expect(copy).toMatchObject({ clients: ['client'], dogs: ['dog'], series: ['weekly'], walks: [1, 2, 3] });
 		expect(get).toHaveBeenCalledWith('/clients', { params: { query: { include_archived: true } } });
 		expect(getWalks.mock.calls[1]![1]).toEqual({ params: { query: { limit: 100, cursor: 'more' } } });
 	});

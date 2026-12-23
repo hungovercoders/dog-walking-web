@@ -42,10 +42,12 @@
 		{ href: '/walks', label: 'Walks', icon: 'calendar' },
 		{ href: '/clients', label: 'Clients', icon: 'users' }
 	];
+	/** Pages that belong to a tab but have an address of their own. */
+	const ALSO: Record<string, string> = { '/clients': '/dogs', '/walks': '/series' };
 	const current = (href: string) =>
 		href === '/'
 			? page.url.pathname === '/'
-			: page.url.pathname.startsWith(href) || (href === '/clients' && page.url.pathname.startsWith('/dogs'));
+			: page.url.pathname.startsWith(href) || page.url.pathname.startsWith(ALSO[href]);
 	// SSR auth state from buildClerkProps; the provider reads it at runtime but
 	// its typed props omit it, so it goes in by spread.
 	const clerkProps = $derived(

@@ -82,8 +82,8 @@ tasks:
   dev:mocks:
     desc: Run the UI against the pinned Microcks mocks (start them first with `task mocks:up`)
     env:
-      API_CLIENTS_URL: http://localhost:8585/rest/Clients+API/1.3.0
-      API_WALKS_URL: http://localhost:8585/rest/Walks+API/1.3.0
+      API_CLIENTS_URL: http://localhost:8585/rest/Clients+API/2.0.0
+      API_WALKS_URL: http://localhost:8585/rest/Walks+API/2.0.0
       API_DEV_BEARER: mock
     cmds:
       - npm run dev

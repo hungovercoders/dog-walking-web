@@ -58,6 +58,7 @@ jobs:
       # Clerk only runs on a deployed copy, so this is where its scripts are
       # tried against the content security policy. Signed out, and read-only.
       - run: npx playwright install --with-deps chromium
+      - run: bash scripts/wait-for-preview.sh ${{ steps.preview.outputs.preview_url }}
       - name: Sign-in works on the Preview
         run: npx playwright test -c playwright.live.config.ts
         env:

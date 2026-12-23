@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { LIMITS } from '$lib/ui/limits';
 	import Icon from '$lib/ui/Icon.svelte';
 	import EmptyState from '$lib/ui/EmptyState.svelte';
 	import ClientFields from '$lib/ui/ClientFields.svelte';
@@ -47,7 +48,7 @@
 			<label>
 				Name
 				<input
-					name="name"
+					name="name" maxlength={LIMITS.name}
 					required
 					autocomplete="off"
 					value={v.name ?? ''}
