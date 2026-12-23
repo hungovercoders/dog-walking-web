@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { pages, prepare, viewports } from './pages';
+import { pages, prepare, refusedByPolicy, viewports } from './pages';
 
 /**
  * Automated accessibility check of every main page: zero serious or critical
@@ -14,7 +14,14 @@ for (const colorScheme of ['light', 'dark'] as const) {
 		for (const { name, path } of pages) {
 			test(name, async ({ context, page, baseURL }, testInfo) => {
 				await prepare(context, page, baseURL!);
-				await page.goto(path, { waitUntil: 'networkidle' });
+				const refused = refusedByPolicy(page);
+				const response = await page.goto(path, { waitUntil: 'networkidle' });
+				expect(response!.headers()).toMatchObject({
+					'content-security-policy': expect.stringContaining("frame-ancestors 'none'"),
+					'x-content-type-options': 'nosniff',
+					'cache-control': 'private, no-store'
+				});
+				expect(refused, 'nothing the page needs is refused by its own policy').toEqual([]);
 				const results = await new AxeBuilder({ page })
 					.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
 					.analyze();

@@ -41,3 +41,13 @@ export async function prepare(context: BrowserContext, page: Page, baseURL: stri
 	await context.addCookies([{ name: 'tz', value: seed.tz, url: baseURL }]);
 	await page.clock.setFixedTime(new Date(Date.parse(seed.seededAt) + 15 * 60_000));
 }
+
+/** What the browser refuses to load because of the page's content security
+ * policy, collected from now on. Call before the first navigation. */
+export function refusedByPolicy(page: Page): string[] {
+	const refused: string[] = [];
+	page.on('console', (message) => {
+		if (/content security policy/i.test(message.text())) refused.push(message.text());
+	});
+	return refused;
+}
