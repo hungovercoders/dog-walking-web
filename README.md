@@ -132,6 +132,16 @@ artifact; for a private API repository it needs an `API_REPO_TOKEN` secret
 with read access to it. The browser clock is fixed 15 minutes after the seed
 ran, so in-progress timings are the same on every run.
 
+## Security headers
+
+`svelte.config.js` holds the content security policy: the app itself, plus the
+sources Clerk documents. `src/lib/server/headers.ts` fills in this app's Clerk
+host from `PUBLIC_CLERK_PUBLISHABLE_KEY` and adds the other headers, including
+`Cache-Control: private, no-store` on signed-in pages. Loading something from a
+new host means adding it to the policy. The browser tests fail if a page is
+refused something, and the preview workflow tries Clerk's sign-in and sign-up on
+the deployed Preview, because Clerk does not run locally.
+
 ## Deploy
 
 On every push to `main`, `.github/workflows/deploy.yml` runs all of `ci.yml`

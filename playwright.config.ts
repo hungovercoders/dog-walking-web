@@ -7,6 +7,8 @@ import { defineConfig, devices } from '@playwright/test';
  */
 export default defineConfig({
 	testDir: 'e2e',
+	// These need a deployed app with Clerk: see playwright.live.config.ts.
+	testIgnore: 'live/**',
 	outputDir: 'e2e/test-results',
 	fullyParallel: true,
 	retries: 0,

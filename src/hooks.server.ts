@@ -2,7 +2,9 @@ import { redirect, type Handle } from '@sveltejs/kit';
 import { sequence } from '@sveltejs/kit/hooks';
 import { withClerkHandler } from 'svelte-clerk/server';
 import { env } from '$env/dynamic/private';
+import { env as publicEnv } from '$env/dynamic/public';
 import { resolveLocale } from '$lib/api';
+import { secure } from '$lib/server/headers';
 import { safeRedirectPath } from '$lib/server/redirect';
 
 /** Pages for signing in, for signed-out visitors only. Everything else needs a session. */
@@ -62,4 +64,11 @@ const lang: Handle = ({ event, resolve }) => {
 	return resolve(event, { transformPageChunk: ({ html }) => html.replace('%lang%', locale) });
 };
 
-export const handle = sequence(lang, clerk, guard);
+/** Outermost, so that every page it returns carries the headers. */
+const headers: Handle = async ({ event, resolve }) => {
+	const response = await resolve(event);
+	const signedIn = Boolean(event.locals.auth?.().userId);
+	return secure(response, { signedIn, publishableKey: publicEnv.PUBLIC_CLERK_PUBLISHABLE_KEY });
+};
+
+export const handle = sequence(headers, lang, clerk, guard);

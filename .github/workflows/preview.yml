@@ -54,6 +54,13 @@ jobs:
             **Preview:** ${{ steps.preview.outputs.preview_url }}
 
             Deployed from ${{ github.event.pull_request.head.sha }}. The Preview is shared, so the newest push to any open pull request replaces it.
+      # Clerk only runs on a deployed copy, so this is where its scripts are
+      # tried against the content security policy. Signed out, and read-only.
+      - run: npx playwright install --with-deps chromium
+      - name: Sign-in works on the Preview
+        run: npx playwright test -c playwright.live.config.ts
+        env:
+          WEB_URL: ${{ steps.preview.outputs.preview_url }}
 
   cleanup:
     if: github.event.action == 'closed'
