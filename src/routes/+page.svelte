@@ -49,7 +49,7 @@
 	{/each}
 {/if}
 
-{#if data.dogs.length === 0}
+{#if !data.dogs.some((d) => !d.archived_at)}
 	<EmptyState message="No dogs yet. Add a client and their dogs to start booking walks." href="/clients" action="Add a client" />
 {:else if todays.length === 0}
 	<EmptyState message="No walks today.">

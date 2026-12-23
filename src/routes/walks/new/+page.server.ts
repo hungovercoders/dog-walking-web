@@ -20,6 +20,8 @@ export const load: PageServerLoad = async (event) => {
 	if (source && (source.error || !source.data)) loadError(source.response.status, source.error);
 	const again = source?.data;
 
+	const bookable = new Set(roster.dogs.filter((d) => !d.archived_at).map((d) => d.dog_id));
+
 	// "Book again" copies dogs, length and notes to the same time next week.
 	return {
 		...roster,
@@ -27,7 +29,7 @@ export const load: PageServerLoad = async (event) => {
 		initial: {
 			scheduled_at: again ? sameTimeNextWeek(again.scheduled_at, tz) : defaultStart(Date.now(), tz, day),
 			duration_minutes: String(again?.duration_minutes ?? 45),
-			dog_ids: again?.dog_ids ?? event.url.searchParams.getAll('dog_id'),
+			dog_ids: (again?.dog_ids ?? event.url.searchParams.getAll('dog_id')).filter((id) => bookable.has(id)),
 			notes: again?.notes ?? ''
 		}
 	};

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countLine, dialable, filterRoster, firstLine, mapsUrl, removeClientPrompt, resultsLabel, rosterCounts } from './clients';
+import { countLine, dialable, filterRoster, firstLine, mapsUrl, deleteClientPrompt, resultsLabel, rosterCounts } from './clients';
 
 const roster = [
 	{ client_id: 'c1', name: 'Alice Ahmed', dogs: [{ dog_id: 'd1', name: 'Biscuit' }, { dog_id: 'd2', name: 'Rex' }] },
@@ -37,9 +37,9 @@ describe('counts and labels', () => {
 		expect(resultsLabel(0)).toBe('0 results');
 	});
 	it('names what goes when a client is removed', () => {
-		expect(removeClientPrompt('Alice Ahmed', 2)).toBe('Remove Alice Ahmed and their 2 dogs?');
-		expect(removeClientPrompt('Ben Brooks', 1)).toBe('Remove Ben Brooks and their 1 dog?');
-		expect(removeClientPrompt('Chloe Davies', 0)).toBe('Remove Chloe Davies?');
+		expect(deleteClientPrompt('Alice Ahmed', 2)).toBe('Delete Alice Ahmed and their 2 dogs permanently? This cannot be undone.');
+		expect(deleteClientPrompt('Ben Brooks', 1)).toBe('Delete Ben Brooks and their 1 dog permanently? This cannot be undone.');
+		expect(deleteClientPrompt('Chloe Davies', 0)).toBe('Delete Chloe Davies permanently? This cannot be undone.');
 	});
 });
 

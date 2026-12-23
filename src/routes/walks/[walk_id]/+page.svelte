@@ -2,12 +2,14 @@
 	import { enhance } from '$app/forms';
 	import { CANCELLATION_REASONS, formatAge, formatDateTime, formatDuration, formatTime, isoToZonedLocal } from '$lib/api';
 	import CancelSheet from '$lib/components/CancelSheet.svelte';
+	import EmergencyCard from '$lib/components/EmergencyCard.svelte';
 	import SendUpdate from '$lib/components/SendUpdate.svelte';
 	import WalkTimer from '$lib/components/WalkTimer.svelte';
 	import OverlapWarning from '$lib/ui/OverlapWarning.svelte';
 	import DogAvatar from '$lib/ui/DogAvatar.svelte';
 	import Icon from '$lib/ui/Icon.svelte';
 	import Status from '$lib/ui/Status.svelte';
+	import { cautionLine, reactiveWarning } from '$lib/ui/cautions';
 	import { dialable, mapsUrl } from '$lib/ui/clients';
 	import { feedback } from '$lib/ui/enhance';
 	import { joinMeta } from '$lib/ui/format';
@@ -22,6 +24,7 @@
 	const roster = $derived(buildRoster(data.dogs, data.clients));
 	const party = $derived(walkParty(walk, roster));
 	const pickerGroups = $derived(dogsByClient(roster));
+	const reactive = $derived(reactiveWarning(party, data.locale));
 	const open = $derived(isOpen(walk.status));
 	const names = $derived(party.dogs.map((d) => d.name).join(', '));
 	const label = $derived(`${formatTime(walk.scheduled_at, data.locale, data.tz)} walk with ${names}`);
@@ -66,6 +69,7 @@
 	<section class="card hero" aria-label="Walk in progress">
 		<WalkTimer startedAt={walk.started_at} duration={walk.duration_minutes} serverNow={data.serverNow} />
 	</section>
+	{#each party.clients as { client } (client.client_id)}<EmergencyCard {client} showName={party.clients.length > 1} />{/each}
 {/if}
 
 <section class="card">
@@ -103,6 +107,7 @@
 {/if}
 
 <h2 class="section-label">Dogs</h2>
+{#if open && reactive}<div class="callout warn"><Icon name="alert" /><strong>{reactive}</strong></div>{/if}
 {#each party.dogs as d (d.id)}
 	<article class="card dog-row">
 		<div class="row">
@@ -112,7 +117,7 @@
 				{#if d.dog}<div class="meta">{joinMeta(d.dog.breed, d.dog.date_of_birth && formatAge(d.dog.date_of_birth, data.today))}</div>{/if}
 			</div>
 		</div>
-		{#if d.dog?.notes}<div class="callout warn"><Icon name="alert" /><span>{d.dog.notes}</span></div>{/if}
+		{#if d.dog && cautionLine(d.dog)}<div class="callout warn"><Icon name="alert" /><span>{cautionLine(d.dog)}</span></div>{/if}
 	</article>
 {/each}
 

@@ -4,6 +4,7 @@
 	import { formatDateTime, formatDuration, formatTime, type Walk } from '$lib/api';
 	import Icon from '$lib/ui/Icon.svelte';
 	import Status from '$lib/ui/Status.svelte';
+	import { cautionLine, reactiveWarning } from '$lib/ui/cautions';
 	import { feedback } from '$lib/ui/enhance';
 	import { joinMeta } from '$lib/ui/format';
 	import { pickupLine, walkParty, type Roster } from '$lib/ui/roster';
@@ -35,7 +36,9 @@
 				: pickupLine(party)
 		)
 	);
-	const cautions = $derived(party.dogs.filter((d) => d.dog?.notes));
+	const cautions = $derived(party.dogs.flatMap((d) => (d.dog && cautionLine(d.dog) ? [{ id: d.id, name: d.name, line: cautionLine(d.dog) }] : [])));
+
+	const reactive = $derived(reactiveWarning(party, locale));
 
 	let menu = $state<HTMLDetailsElement>();
 	let menuOpen = $state(false);
@@ -80,8 +83,9 @@
 	{#if walk.notes}<div class="meta">{walk.notes}</div>{/if}
 	{#if walk.completion_notes}<div class="meta">How it went: {walk.completion_notes}</div>{/if}
 	{#each cautions as c (c.id)}
-		<div class="meta caution-line"><span class="caution"><Icon name="alert" /></span> {c.name}: {c.dog?.notes}</div>
+		<div class="meta caution-line"><span class="caution"><Icon name="alert" /></span> {c.name}: {c.line}</div>
 	{/each}
+	{#if open && reactive}<div class="meta caution-line"><span class="caution"><Icon name="alert" /></span> <strong>{reactive}</strong></div>{/if}
 
 	{#if open}
 		<div class="actions above">

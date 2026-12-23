@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import Icon from '$lib/ui/Icon.svelte';
 	import EmptyState from '$lib/ui/EmptyState.svelte';
+	import ClientFields from '$lib/ui/ClientFields.svelte';
 	import DogAvatar from '$lib/ui/DogAvatar.svelte';
 	import { feedback } from '$lib/ui/enhance';
 	import { joinMeta } from '$lib/ui/format';
@@ -14,6 +15,7 @@
 	const v = $derived((form?.values ?? {}) as Record<string, string | undefined>);
 	const nameInvalid = $derived(v.field === 'name');
 	const shown = $derived(filterRoster(data.clients, query));
+	const shownArchived = $derived(filterRoster(data.archived, query));
 	const counts = $derived(rosterCounts(data.clients));
 	// A failed add opens the form to show what went wrong; Close still closes it.
 	$effect(() => {
@@ -30,7 +32,7 @@
 
 <div class="page-head">
 	<h1>Clients</h1>
-	{#if data.clients.length > 0 || adding}
+	{#if data.clients.length + data.archived.length > 0 || adding}
 		<button class="secondary" aria-expanded={adding} aria-controls="new-client" onclick={() => (adding = !adding)}>
 			{#if adding}Close{:else}<Icon name="plus" />Add a client{/if}
 		</button>
@@ -54,17 +56,14 @@
 				/>
 				{#if nameInvalid}<span class="field-error" id="new-client-name-error"><Icon name="alert" />{form?.message}</span>{/if}
 			</label>
-			<label>Email <input name="email" type="email" autocomplete="off" value={v.email ?? ''} /></label>
-			<label>Phone <input name="phone" type="tel" autocomplete="off" value={v.phone ?? ''} /></label>
-			<label>Address <input name="address" autocomplete="off" value={v.address ?? ''} /></label>
-			<label>Notes <textarea name="notes" placeholder="Access, keys, preferences">{v.notes ?? ''}</textarea></label>
+			<ClientFields values={v} />
 			<p class="meta">Let your client know you keep their details here: <a href="/privacy">privacy</a>.</p>
 			<div class="actions"><button>Add client</button></div>
 		</form>
 	</section>
 {/if}
 
-{#if data.clients.length === 0}
+{#if data.clients.length + data.archived.length === 0}
 	{#if !adding}
 		<EmptyState message="No clients yet.">
 			<button onclick={() => (adding = true)}><Icon name="plus" />Add your first client</button>
@@ -77,9 +76,9 @@
 		<Icon name="search" />
 		<input id="client-search" type="search" placeholder="Search clients or dogs" autocomplete="off" bind:value={query} />
 	</div>
-	<p class="sr-only" aria-live="polite">{query.trim() ? resultsLabel(shown.length) : ''}</p>
+	<p class="sr-only" aria-live="polite">{query.trim() ? resultsLabel(shown.length + shownArchived.length) : ''}</p>
 
-	{#if shown.length === 0}
+	{#if shown.length === 0 && shownArchived.length === 0}
 		<p class="empty">No clients or dogs match “{query.trim()}”.</p>
 	{/if}
 	{#each shown as client (client.client_id)}
@@ -98,9 +97,20 @@
 			<Icon name="right" class="muted" />
 		</article>
 	{/each}
+	{#if shownArchived.length}
+		<details class="collapse archived" open={Boolean(query.trim())}>
+			<summary><span>Archived ({shownArchived.length})</span><span class="chev"><Icon name="right" /></span></summary>
+			<div class="collapse-body">
+				{#each shownArchived as client (client.client_id)}
+					<article class="card quiet"><h3><a class="stretched" href="/clients/{client.client_id}">{client.name}</a></h3></article>
+				{/each}
+			</div>
+		</details>
+	{/if}
 {/if}
 
 <style>
+	.archived { margin-top: var(--space-4); }
 	.form-title {
 		margin: 0 0 var(--space-3);
 	}

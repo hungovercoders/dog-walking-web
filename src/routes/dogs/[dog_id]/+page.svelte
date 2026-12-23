@@ -2,16 +2,20 @@
 	import { enhance } from '$app/forms';
 	import { formatAge, formatBirthDate } from '$lib/api';
 	import Icon from '$lib/ui/Icon.svelte';
+	import WalkHistory from '$lib/components/WalkHistory.svelte';
+	import DogFields from '$lib/ui/DogFields.svelte';
 	import DogAvatar from '$lib/ui/DogAvatar.svelte';
+	import { cautionLabels } from '$lib/ui/cautions';
 	import { feedback } from '$lib/ui/enhance';
 	import { joinMeta } from '$lib/ui/format';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
-	const v = $derived((form?.values ?? {}) as Record<string, string | undefined>);
+	const v = $derived((form?.values ?? {}) as Record<string, string | undefined> & { cautions?: string[] });
 	const failedForm = $derived(v.form);
 	const nameInvalid = $derived(failedForm === 'update' && v.field === 'name');
 	const dog = $derived(data.dog);
+	const cautions = $derived(cautionLabels(dog));
 	const meta = $derived(
 		joinMeta(
 			dog.breed,
@@ -36,17 +40,29 @@
 	</div>
 </div>
 
-{#if dog.notes}
-	<div class="callout warn">
-		<Icon name="alert" />
+{#if dog.archived_at}
+	<div class="callout">
+		<Icon name="info" />
 		<div>
-			<strong>Notes</strong>
-			<p class="notes">{dog.notes}</p>
+			<p class="archived">Archived. {data.owner?.archived_at ? `Restore ${data.owner.name} to bring ${dog.name} back.` : 'Not offered when you schedule a walk.'}</p>
+			{#if !data.owner?.archived_at}
+				<form method="POST" action="?/restore" use:enhance={feedback({ success: 'Dog restored' })}><button class="secondary">Restore</button></form>
+			{/if}
 		</div>
 	</div>
 {/if}
 
-{#if form?.message && failedForm !== 'delete' && !nameInvalid}<p class="problem" role="alert">{form.message}</p>{/if}
+{#if dog.notes || cautions.length}
+	<div class="callout warn">
+		<Icon name="alert" />
+		<div>
+			<strong>{cautions.length ? cautions.join(', ') : 'Notes'}</strong>
+			{#if dog.notes}<p class="notes">{dog.notes}</p>{/if}
+		</div>
+	</div>
+{/if}
+
+{#if form?.message && failedForm !== 'delete' && failedForm !== 'archive' && !nameInvalid}<p class="problem" role="alert">{form.message}</p>{/if}
 
 <section class="card">
 	<h2 class="form-title">Details</h2>
@@ -62,20 +78,29 @@
 			/>
 			{#if nameInvalid}<span class="field-error" id="dog-name-error"><Icon name="alert" />{form?.message}</span>{/if}
 		</label>
-		<label>Breed <input name="breed" value={v.breed ?? dog.breed ?? ''} /></label>
-		<label>Date of birth <input name="date_of_birth" type="date" max={data.today} value={v.date_of_birth ?? dog.date_of_birth ?? ''} /></label>
-		<label>Notes <textarea name="notes" placeholder="Temperament, health, anything to watch for">{v.notes ?? dog.notes ?? ''}</textarea></label>
+		<DogFields today={data.today} values={failedForm === 'update' ? v : dog} />
 		<div class="actions"><button>Save</button></div>
 	</form>
 </section>
 
+<WalkHistory {...data.history} scheduleHref={dog.archived_at ? undefined : `/walks/new?dog_id=${dog.dog_id}`} />
+
+{#if !dog.archived_at}
+	<section class="archive" aria-labelledby="archive">
+		<h2 id="archive">Not walking {dog.name} any more?</h2>
+		<p class="meta">Archiving takes {dog.name} off your lists and keeps their record. You can restore them at any time.</p>
+		{#if form?.message && failedForm === 'archive'}<p class="problem" role="alert">{form.message}</p>{/if}
+		<form method="POST" action="?/archive" use:enhance={feedback({ success: 'Dog archived' })}><button class="secondary">Archive dog</button></form>
+	</section>
+{/if}
+
 <section class="danger-zone" aria-labelledby="danger-zone">
 	<h2 id="danger-zone">Danger zone</h2>
 	{#if form?.message && failedForm === 'delete'}<p class="problem" role="alert">{form.message}</p>{/if}
-	<form method="POST" action="?/delete" use:enhance={feedback({ confirm: `Remove ${dog.name}?`, success: 'Dog removed' })}>
-		<button class="danger"><Icon name="trash" />Remove dog</button>
+	<form method="POST" action="?/delete" use:enhance={feedback({ confirm: `Delete ${dog.name} permanently? This cannot be undone.`, success: 'Dog deleted' })}>
+		<button class="danger"><Icon name="trash" />Delete permanently</button>
 	</form>
-	<p class="meta">A dog booked on an open walk can’t be removed until that walk is completed or cancelled.</p>
+	<p class="meta">Past walks will show “Unknown dog”. A dog booked on an open walk can’t be deleted until that walk is completed or cancelled.</p>
 </section>
 
 <style>
@@ -92,6 +117,8 @@
 		margin: var(--space-1) 0 0;
 		white-space: pre-line;
 	}
+	.archived { margin: 0 0 var(--space-2); }
+	.archive { margin-top: var(--space-5); }
 	.form-title {
 		margin: 0 0 var(--space-3);
 	}

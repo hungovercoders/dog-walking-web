@@ -9,11 +9,13 @@ export const load: PageServerLoad = async (event) => {
 	const roster = await loadRoster(clients);
 	// The same join and dog order as the schedule picker; clients keep the API's order.
 	const groups = new Map(dogsByClient(buildRoster(roster.dogs, roster.clients)).map((g) => [g.client?.client_id, g.dogs]));
+	const summaries = roster.clients.map((c) => ({
+		...c,
+		dogs: (groups.get(c.client_id) ?? []).map((d) => ({ dog_id: d.dog_id, name: d.name }))
+	}));
 	return {
-		clients: roster.clients.map((c) => ({
-			...c,
-			dogs: (groups.get(c.client_id) ?? []).map((d) => ({ dog_id: d.dog_id, name: d.name }))
-		}))
+		clients: summaries.filter((c) => !c.archived_at),
+		archived: summaries.filter((c) => c.archived_at).map((c) => ({ client_id: c.client_id, name: c.name, dogs: c.dogs }))
 	};
 };
 
@@ -25,7 +27,11 @@ export const actions: Actions = {
 			email: str(data, 'email'),
 			phone: str(data, 'phone'),
 			address: str(data, 'address'),
-			notes: str(data, 'notes')
+			notes: str(data, 'notes'),
+			vet_name: str(data, 'vet_name'),
+			vet_phone: str(data, 'vet_phone'),
+			emergency_contact_name: str(data, 'emergency_contact_name'),
+			emergency_contact_phone: str(data, 'emergency_contact_phone')
 		};
 		if (!body.name) {
 			return actionFail(400, { error_code: 'invalid_client', message: 'Name is required.' }, { ...body, field: 'name' });

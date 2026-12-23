@@ -57,10 +57,11 @@ export function pickupLine(party: WalkParty): string | undefined {
 	return party.clients.map((g) => g.client.name).join(', ');
 }
 
-/** Dogs grouped under their clients for a picker: clients A–Z, dogs A–Z. */
+/** Dogs that can be booked, grouped under their clients for a picker: clients A–Z, dogs A–Z. */
 export function dogsByClient(roster: Roster): { client: Client | undefined; dogs: RosterDog[] }[] {
 	const groups = new Map<string, { client: Client | undefined; dogs: RosterDog[] }>();
 	for (const dog of Object.values(roster.dogs)) {
+		if (dog.archived_at) continue;
 		const key = dog.client_id;
 		const group = groups.get(key) ?? { client: dog.client, dogs: [] };
 		group.dogs.push(dog);

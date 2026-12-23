@@ -1,17 +1,20 @@
 import { redirect } from '@sveltejs/kit';
 import { actionFail, api, loadError, patchField, str } from '$lib/server/api';
+import { loadHistory } from '$lib/server/history';
+import { readCautions } from '$lib/ui/cautions';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async (event) => {
-	const { clients } = await api(event);
+	const { clients, walks } = await api(event);
 	const path = { client_id: event.params.client_id };
-	const [clientRes, dogsRes] = await Promise.all([
+	const [clientRes, dogsRes, history] = await Promise.all([
 		clients.GET('/clients/{client_id}', { params: { path } }),
-		clients.GET('/dogs', { params: { query: { client_id: event.params.client_id } } })
+		clients.GET('/dogs', { params: { query: { client_id: event.params.client_id, include_archived: true } } }),
+		loadHistory(walks, path, event.url)
 	]);
 	if (clientRes.error || !clientRes.data) loadError(clientRes.response.status, clientRes.error);
 	if (dogsRes.error || !dogsRes.data) loadError(dogsRes.response.status, dogsRes.error);
-	return { client: clientRes.data, dogs: dogsRes.data.dogs };
+	return { client: clientRes.data, dogs: dogsRes.data.dogs, history };
 };
 
 export const actions: Actions = {
@@ -24,7 +27,11 @@ export const actions: Actions = {
 			email: patchField(data, 'email'),
 			phone: patchField(data, 'phone'),
 			address: patchField(data, 'address'),
-			notes: patchField(data, 'notes')
+			notes: patchField(data, 'notes'),
+			vet_name: patchField(data, 'vet_name'),
+			vet_phone: patchField(data, 'vet_phone'),
+			emergency_contact_name: patchField(data, 'emergency_contact_name'),
+			emergency_contact_phone: patchField(data, 'emergency_contact_phone')
 		};
 		if (body.name === '') {
 			return actionFail(
@@ -41,6 +48,18 @@ export const actions: Actions = {
 		if (res.error || !res.data) return actionFail(res.response.status, res.error, { form: 'update', ...body });
 		return { updated: true };
 	},
+	archive: async (event) => {
+		const { clients } = await api(event);
+		const res = await clients.POST('/clients/{client_id}/archive', { params: { path: { client_id: event.params.client_id } } });
+		if (res.error || !res.data) return actionFail(res.response.status, res.error, { form: 'archive' });
+		return { archived: true };
+	},
+	restore: async (event) => {
+		const { clients } = await api(event);
+		const res = await clients.POST('/clients/{client_id}/restore', { params: { path: { client_id: event.params.client_id } } });
+		if (res.error || !res.data) return actionFail(res.response.status, res.error, { form: 'archive' });
+		return { restored: true };
+	},
 	delete: async (event) => {
 		const { clients } = await api(event);
 		const res = await clients.DELETE('/clients/{client_id}', {
@@ -56,6 +75,7 @@ export const actions: Actions = {
 			name: str(data, 'name') ?? '',
 			breed: str(data, 'breed'),
 			date_of_birth: str(data, 'date_of_birth'),
+			cautions: readCautions(data),
 			notes: str(data, 'notes')
 		};
 		if (!body.name) {

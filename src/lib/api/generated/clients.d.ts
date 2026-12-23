@@ -13,13 +13,13 @@ export interface paths {
         };
         /**
          * List the walker's clients
-         * @description Every client belonging to the signed-in walker, newest first.
+         * @description Every client belonging to the signed-in walker, newest first. Archived clients are left out unless include_archived is true.
          */
         get: operations["listClients"];
         put?: never;
         /**
          * Add a client
-         * @description Adds a client to the signed-in walker's roster. An empty phone, address or notes is the same as leaving it out.
+         * @description Adds a client to the signed-in walker's roster. An empty optional field is the same as leaving it out, except email, which must be an email address.
          */
         post: operations["createClient"];
         delete?: never;
@@ -46,7 +46,7 @@ export interface paths {
         post?: never;
         /**
          * Remove a client
-         * @description Removes a client and every dog that belongs to them. A client whose dog is booked on an open walk (scheduled or in progress) is not removed: complete or cancel that walk first. Closed walks are history and are not touched.
+         * @description Permanently removes a client and every dog that belongs to them, archived or not. To keep the record, archive them instead. A client whose dog is booked on an open walk (scheduled or in progress) is not removed: complete or cancel that walk first. Their closed walks stay in the walk history without their notes and completion_notes, which are erased because they may describe the client or their home.
          */
         delete: operations["deleteClient"];
         options?: never;
@@ -58,6 +58,50 @@ export interface paths {
         patch: operations["updateClient"];
         trace?: never;
     };
+    "/clients/{client_id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive a client
+         * @description Takes a client who is no longer walked for off the roster without losing their record: archived_at is set on them and on each of their dogs that was not archived already. They can still be fetched, updated, restored or deleted. Archiving an archived client changes nothing. Refused while one of their dogs is booked on an open walk, as removing them is.
+         */
+        post: operations["archiveClient"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clients/{client_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore a client
+         * @description Puts an archived client back on the roster, with the dogs that were archived along with them. A dog archived on its own before that stays archived. Restoring a client who is not archived changes nothing.
+         */
+        post: operations["restoreClient"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dogs": {
         parameters: {
             query?: never;
@@ -67,13 +111,13 @@ export interface paths {
         };
         /**
          * List the walker's dogs
-         * @description Every dog across the walker's clients, optionally one client's.
+         * @description Every dog across the walker's clients, optionally one client's. Archived dogs are left out unless include_archived is true.
          */
         get: operations["listDogs"];
         put?: never;
         /**
          * Add a dog
-         * @description Adds a dog to one of the walker's clients. An empty breed or notes is the same as leaving it out.
+         * @description Adds a dog to one of the walker's clients. An empty breed, notes or list of cautions is the same as leaving it out.
          */
         post: operations["createDog"];
         delete?: never;
@@ -100,7 +144,7 @@ export interface paths {
         post?: never;
         /**
          * Remove a dog
-         * @description Removes a dog. A dog booked on an open walk (scheduled or in progress) is not removed: complete or cancel that walk first. Closed walks are history and are not touched.
+         * @description Permanently removes a dog, archived or not. To keep the record, archive it instead. A dog booked on an open walk (scheduled or in progress) is not removed: complete or cancel that walk first. Closed walks are history and are not touched.
          */
         delete: operations["deleteDog"];
         options?: never;
@@ -112,12 +156,56 @@ export interface paths {
         patch: operations["updateDog"];
         trace?: never;
     };
+    "/dogs/{dog_id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dog_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive a dog
+         * @description Takes a dog that is no longer walked off the roster without losing its record, so its past walks still show its name. It cannot be booked while archived. Archiving an archived dog changes nothing. Refused while the dog is booked on an open walk, as removing it is.
+         */
+        post: operations["archiveDog"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dogs/{dog_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dog_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore a dog
+         * @description Puts an archived dog back on the roster. Refused while its client is archived: restore the client first. Restoring a dog that is not archived changes nothing.
+         */
+        post: operations["restoreDog"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         Problem: {
-            /** @description Machine-readable reason, lower_snake_case (e.g. invalid_client, client_not_found, dog_not_found, unauthenticated). */
+            /** @description Machine-readable reason, lower_snake_case (e.g. invalid_client, client_not_found, dog_not_found, dog_has_open_walks, client_archived, unauthenticated). */
             error_code: string;
             /** @description Human-readable explanation of the failure. */
             message: string;
@@ -131,6 +219,17 @@ export interface components {
             phone?: string;
             address?: string;
             notes?: string;
+            /** @description The practice the client's dogs are registered with. */
+            vet_name?: string;
+            vet_phone?: string;
+            /** @description Who to reach when the client cannot be. */
+            emergency_contact_name?: string;
+            emergency_contact_phone?: string;
+            /**
+             * Format: date-time
+             * @description When they were archived; absent while they are on the roster.
+             */
+            archived_at?: string;
             /** Format: date-time */
             created_at: string;
         };
@@ -144,6 +243,10 @@ export interface components {
             phone?: string;
             address?: string;
             notes?: string;
+            vet_name?: string;
+            vet_phone?: string;
+            emergency_contact_name?: string;
+            emergency_contact_phone?: string;
         };
         /** @description Fields left out are unchanged. An empty string clears an optional field, which is then absent from the client. */
         UpdateClientRequest: {
@@ -152,6 +255,10 @@ export interface components {
             phone?: string;
             address?: string;
             notes?: string;
+            vet_name?: string;
+            vet_phone?: string;
+            emergency_contact_name?: string;
+            emergency_contact_phone?: string;
         };
         Dog: {
             /** Format: uuid */
@@ -163,6 +270,12 @@ export interface components {
             /** Format: date */
             date_of_birth?: string;
             notes?: string;
+            cautions?: components["schemas"]["DogCautions"];
+            /**
+             * Format: date-time
+             * @description When it was archived; absent while it is on the roster.
+             */
+            archived_at?: string;
             /** Format: date-time */
             created_at: string;
         };
@@ -177,14 +290,18 @@ export interface components {
             /** Format: date */
             date_of_birth?: string;
             notes?: string;
+            cautions?: components["schemas"]["DogCautions"];
         };
-        /** @description Fields left out are unchanged. An empty string clears an optional field, which is then absent from the dog. */
+        /** @description Fields left out are unchanged. An empty string clears an optional field, and an empty list clears the cautions; what is cleared is then absent from the dog. */
         UpdateDogRequest: {
             name?: string;
             breed?: string;
             date_of_birth?: string | unknown | unknown;
             notes?: string;
+            cautions?: components["schemas"]["DogCautions"];
         };
+        /** @description What to watch for with this dog, from a fixed list, so an app can act on it; the detail goes in notes. Absent when there are none. */
+        DogCautions: ("reactive_to_dogs" | "reactive_to_people" | "escape_risk" | "pulls_on_lead" | "senior" | "medical")[];
     };
     responses: {
         /** @description No valid session token was presented. */
@@ -214,7 +331,7 @@ export interface components {
                 "application/json": components["schemas"]["Problem"];
             };
         };
-        /** @description A dog to be removed is booked on an open walk (error_code dog_has_open_walks). */
+        /** @description A dog to be removed or archived is booked on an open walk (error_code dog_has_open_walks). */
         DogHasOpenWalks: {
             headers: {
                 [name: string]: unknown;
@@ -233,7 +350,10 @@ export type $defs = Record<string, never>;
 export interface operations {
     listClients: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Also list archived clients, which are otherwise left out. */
+                include_archived?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -247,6 +367,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClientList"];
+                };
+            };
+            /** @description Malformed filter - an include_archived that is not true or false. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             401: components["responses"]["Unauthenticated"];
@@ -370,9 +499,60 @@ export interface operations {
             404: components["responses"]["ClientNotFound"];
         };
     };
+    archiveClient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The archived client. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Client"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["ClientNotFound"];
+            409: components["responses"]["DogHasOpenWalks"];
+        };
+    };
+    restoreClient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The restored client. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Client"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["ClientNotFound"];
+        };
+    };
     listDogs: {
         parameters: {
             query?: {
+                /** @description Also list archived dogs, which are otherwise left out. */
+                include_archived?: boolean;
                 /** @description Only the dogs belonging to this client. */
                 client_id?: string;
             };
@@ -389,6 +569,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DogList"];
+                };
+            };
+            /** @description Malformed filter - an include_archived that is not true or false. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             401: components["responses"]["Unauthenticated"];
@@ -416,7 +605,7 @@ export interface operations {
                     "application/json": components["schemas"]["Dog"];
                 };
             };
-            /** @description Invalid dog - a blank name, a date_of_birth in the future, or a client_id that is not one of the walker's clients. */
+            /** @description Invalid dog - a blank name, a date_of_birth in the future, a client_id that is not one of the walker's clients or is an archived one, or an unknown or repeated caution. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -499,7 +688,7 @@ export interface operations {
                     "application/json": components["schemas"]["Dog"];
                 };
             };
-            /** @description Invalid update - a blank name or a date_of_birth in the future. */
+            /** @description Invalid update - a blank name, a date_of_birth in the future, or an unknown or repeated caution. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -510,6 +699,64 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["DogNotFound"];
+        };
+    };
+    archiveDog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dog_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The archived dog. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Dog"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["DogNotFound"];
+            409: components["responses"]["DogHasOpenWalks"];
+        };
+    };
+    restoreDog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dog_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The restored dog. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Dog"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["DogNotFound"];
+            /** @description The dog's client is archived (error_code client_archived). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
 }
