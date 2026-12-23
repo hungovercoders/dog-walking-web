@@ -27,10 +27,11 @@
 	// `npx wrangler preview base-config secret put CLERK_SECRET_KEY`.
 	"previews": {
 		"observability": { "enabled": true },
-		// A Preview's service binding calls the API's production deployment.
-		"services": [{ "binding": "API", "service": "dog-walking-api" }],
+		// The API's staging worker, with a database of its own: a pull request is
+		// never tried on real records.
+		"services": [{ "binding": "API", "service": "dog-walking-api-staging" }],
 		"vars": {
-			"API_BASE_URL": "https://dog-walking-api.griff182uk.workers.dev",
+			"API_BASE_URL": "https://dog-walking-api-staging.griff182uk.workers.dev",
 			"PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_test_ZnVuLWFzcC03MDc1LmNsZXJrLmFjY291bnRzLmRldiQ"
 		}
 	}
