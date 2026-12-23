@@ -8,7 +8,7 @@
 	import { feedback } from '$lib/ui/enhance';
 	import { joinMeta } from '$lib/ui/format';
 	import { pickupLine, walkParty, type Roster } from '$lib/ui/roster';
-	import { isOpen, reasonLabel } from '$lib/ui/walk';
+	import { isOpen, reasonLabel, undoAction } from '$lib/ui/walk';
 	import CancelSheet from './CancelSheet.svelte';
 
 	interface Props {
@@ -90,11 +90,11 @@
 	{#if open}
 		<div class="actions above">
 			{#if walk.status === 'scheduled' && !overdue}
-				<form class="inline-form" method="POST" action="{href}?/start&redirect_to={back}" use:enhance={feedback({ success: 'Walk started', toastErrors: true })}>
+				<form class="inline-form" method="POST" action="{href}?/start&redirect_to={back}" use:enhance={feedback({ success: 'Walk started', toastErrors: true, undo: undoAction(walk.walk_id) })}>
 					<button><Icon name="play" />Start</button>
 				</form>
 			{:else}
-				<form class="inline-form" method="POST" action="{href}?/complete&redirect_to={back}" use:enhance={feedback({ success: 'Walk completed', toastErrors: true })}>
+				<form class="inline-form" method="POST" action="{href}?/complete&redirect_to={back}" use:enhance={feedback({ success: 'Walk completed', toastErrors: true, undo: undoAction(walk.walk_id) })}>
 					<button><Icon name="check" />Complete</button>
 				</form>
 			{/if}
@@ -103,11 +103,11 @@
 				<div class="menu-panel">
 					{#if walk.status === 'scheduled'}
 						{#if overdue}
-							<form method="POST" action="{href}?/start&redirect_to={back}" use:enhance={feedback({ success: 'Walk started', toastErrors: true })}>
+							<form method="POST" action="{href}?/start&redirect_to={back}" use:enhance={feedback({ success: 'Walk started', toastErrors: true, undo: undoAction(walk.walk_id) })}>
 								<button><Icon name="play" />Start</button>
 							</form>
 						{:else}
-							<form method="POST" action="{href}?/complete&redirect_to={back}" use:enhance={feedback({ success: 'Walk completed', toastErrors: true })}>
+							<form method="POST" action="{href}?/complete&redirect_to={back}" use:enhance={feedback({ success: 'Walk completed', toastErrors: true, undo: undoAction(walk.walk_id) })}>
 								<button><Icon name="check" />Mark completed without starting</button>
 							</form>
 						{/if}

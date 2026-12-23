@@ -34,7 +34,7 @@
 	});
 	// Signed out, or about to sign in as someone: nothing may be left to read.
 	$effect(() => {
-		if (!data.signedIn || page.url.pathname.startsWith('/sign-')) connection.forget();
+		if (!data.signedIn || page.url.pathname.startsWith('/sign-') || page.url.pathname === '/account/closed') connection.forget();
 	});
 
 	const nav: { href: string; label: string; icon: IconName }[] = [
@@ -76,7 +76,7 @@
 	<main>
 		<OfflineNotice />
 		{@render children()}
-		<footer class="site-footer"><a href="/privacy">Privacy</a></footer>
+		<footer class="site-footer">{#if data.signedIn}<a href="/account">Your account</a>{/if}<a href="/privacy">Privacy</a></footer>
 	</main>
 	<Toaster />
 {/snippet}

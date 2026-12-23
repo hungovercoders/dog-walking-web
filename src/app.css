@@ -305,6 +305,8 @@ legend { font-size: var(--text-sm); color: var(--muted); font-weight: 600; paddi
 	background: var(--text); color: var(--bg); box-shadow: var(--shadow-lg); font-weight: 500;
 	animation: rise 0.18s ease-out;
 }
+.toast form { margin-left: auto; }
+.toast .toast-action { background: transparent; border-color: transparent; color: inherit; text-decoration: underline; min-height: var(--target); }
 .toast.error { background: var(--danger); color: var(--surface); }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
 
@@ -391,5 +393,5 @@ dialog.sheet h2 { margin: 0; }
 
 .auth { display: grid; place-items: center; padding: var(--space-5) 0; }
 
-.site-footer { margin-top: var(--space-5); text-align: center; font-size: var(--text-sm); }
+.site-footer { margin-top: var(--space-5); display: flex; justify-content: center; gap: var(--space-4); font-size: var(--text-sm); }
 .site-footer a { display: inline-flex; align-items: center; min-height: var(--target); color: var(--muted); }

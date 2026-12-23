@@ -2,8 +2,8 @@
 # commit. Renovate bumps them (see renovate.json); task contracts:fetch
 # resolves them into .contracts/<service>/.
 # clients - the roster (Client and Dog)
-version: clients/v1.2.0
-sha: e0ad86d288f3a493f109d1a2d2e23c6c1b51570d
+version: clients/v1.3.0
+sha: e0132bf6914e1dd624eead7e01e3378b5c87a566
 # walks - the Walk aggregate
-version: walks/v1.2.0
-sha: e0ad86d288f3a493f109d1a2d2e23c6c1b51570d
+version: walks/v1.3.0
+sha: e0132bf6914e1dd624eead7e01e3378b5c87a566

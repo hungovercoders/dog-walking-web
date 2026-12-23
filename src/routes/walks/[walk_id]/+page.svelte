@@ -15,7 +15,7 @@
 	import { joinMeta } from '$lib/ui/format';
 	import { buildRoster, dogsByClient, walkParty } from '$lib/ui/roster';
 	import { walkUpdates } from '$lib/ui/summary';
-	import { isOpen, reasonLabel } from '$lib/ui/walk';
+	import { isOpen, reasonLabel, undoAction, undoLabel } from '$lib/ui/walk';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -32,6 +32,8 @@
 	/** What the reschedule form held when it was sent back, else the walk as it is. */
 	const edit = $derived((failed?.form === 'update' ? form?.values : undefined) as { scheduled_at?: string; duration_minutes?: string; dog_ids?: string[]; notes?: string } | undefined);
 	const overlap = $derived(form && 'overlap' in form ? form.overlap : undefined);
+	const undo = $derived(undoLabel(walk, data.serverNow));
+	const takeBack = $derived(undoAction(walk.walk_id));
 	const reason = $derived(reasonLabel(walk.cancellation_reason));
 
 	let sheet = $state<CancelSheet>();
@@ -80,8 +82,15 @@
 		{#if walk.completed_at}<div>Completed {formatDateTime(walk.completed_at, data.locale, data.tz)}</div>{/if}
 		{#if walk.cancelled_at}<div>{joinMeta(`Cancelled ${formatDateTime(walk.cancelled_at, data.locale, data.tz)}`, reason)}</div>{/if}
 	</div>
-	{#if walk.status === 'completed'}
-		<div class="actions"><a class="button secondary" href="/walks/new?from={walk.walk_id}"><Icon name="repeat" />Book again</a></div>
+	{#if walk.status === 'completed' || undo}
+		<div class="actions">
+			{#if walk.status === 'completed'}<a class="button secondary" href="/walks/new?from={walk.walk_id}"><Icon name="repeat" />Book again</a>{/if}
+			{#if undo}
+				<form class="inline-form" method="POST" action="?/reopen" use:enhance={feedback({ success: 'Undone' })}>
+					<button class="secondary"><Icon name="undo" />{undo}</button>
+				</form>
+			{/if}
+		</div>
 	{/if}
 </section>
 
@@ -170,7 +179,7 @@
 		<summary><span><Icon name="alert" /> Something wrong?</span><span class="chev"><Icon name="right" /></span></summary>
 		<div class="collapse-body stack-sm">
 			{#if walk.status === 'scheduled'}
-				<form method="POST" action="?/complete" use:enhance={feedback({ success: 'Walk completed' })}>
+				<form method="POST" action="?/complete" use:enhance={feedback({ success: 'Walk completed', undo: takeBack })}>
 					<button class="secondary block"><Icon name="check" />Mark completed without starting</button>
 				</form>
 			{/if}
@@ -195,13 +204,13 @@
 
 	<div class="sticky-action">
 		{#if walk.status === 'scheduled'}
-			<form method="POST" action="?/start" use:enhance={feedback({ success: 'Walk started' })}>
+			<form method="POST" action="?/start" use:enhance={feedback({ success: 'Walk started', undo: takeBack })}>
 				<button class="block"><Icon name="play" />Start walk</button>
 			</form>
 		{:else}
 			<details class="complete-panel">
 				<summary class="button block"><Icon name="check" />Complete walk</summary>
-				<form class="stack" method="POST" action="?/complete" use:enhance={feedback({ success: 'Walk completed' })}>
+				<form class="stack" method="POST" action="?/complete" use:enhance={feedback({ success: 'Walk completed', undo: takeBack })}>
 					<label>How did it go? <textarea name="completion_notes" placeholder="Optional report"></textarea></label>
 					<div class="actions">
 						<button><Icon name="check" />Save</button>

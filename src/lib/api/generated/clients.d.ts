@@ -200,6 +200,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Close the walker's account
+         * @description Permanently deletes everything held for the signed-in walker, in every service: their clients, dogs and walks, open walks included, and the walk history. Nothing is kept and it cannot be undone, so offer a copy first: listClients and listDogs with include_archived, and listWalks, together return all of the walker's records. The walker's sign-in is not touched; it belongs to the identity provider, and is best removed after this succeeds. Closing an account that holds nothing succeeds.
+         */
+        delete: operations["closeAccount"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -757,6 +777,37 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
+        };
+    };
+    closeAccount: {
+        parameters: {
+            query: {
+                /** @description Says that this is meant. A request without it changes nothing. */
+                confirm: "delete_everything";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Nothing is held for the walker any more. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description confirm is missing or is not delete_everything. Nothing is changed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
         };
     };
 }

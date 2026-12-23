@@ -120,12 +120,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/walks/{walk_id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                walk_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo a start, completion or cancellation
+         * @description Puts right a tap made by mistake. A walk in progress goes back to scheduled and loses its started_at. A completed or cancelled walk goes back to in progress if it had been started, and to scheduled if not, and loses what closing it recorded: completed_at and completion_notes, or cancelled_at and cancellation_reason. Undoing a completion or a cancellation guarantees a WalkReopened event, because the first event may already have been acted on; undoing a start publishes nothing, as starting did not. Allowed for 10 minutes after the change.
+         */
+        post: operations["reopenWalk"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         Problem: {
-            /** @description Machine-readable reason, lower_snake_case (e.g. invalid_walk, walk_not_found, walk_not_scheduled, walk_not_completed, walk_already_closed, unauthenticated). */
+            /** @description Machine-readable reason, lower_snake_case (e.g. invalid_walk, walk_not_found, walk_not_scheduled, walk_not_completed, walk_already_closed, walk_not_reopenable, undo_expired, dog_not_bookable, unauthenticated). */
             error_code: string;
             /** @description Human-readable explanation of the failure. */
             message: string;
@@ -483,6 +505,39 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["WalkNotFound"];
             /** @description A completed or cancelled walk cannot be cancelled. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    reopenWalk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                walk_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The walk, as it was before; if it had been closed, a WalkReopened event will be published. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Walk"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["WalkNotFound"];
+            /** @description There is nothing to undo - the walk is scheduled (error_code walk_not_reopenable), its last change was more than 10 minutes ago (error_code undo_expired), or it was closed and one of its dogs has since been archived or removed (error_code dog_not_bookable). */
             409: {
                 headers: {
                     [name: string]: unknown;

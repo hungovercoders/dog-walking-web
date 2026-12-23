@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { seed, viewports } from './pages';
 
@@ -297,4 +298,38 @@ test.describe('without JavaScript', () => {
 		await expect(page.locator('.page-head')).toContainText('Completed');
 		await expect(page.locator('p', { hasText: 'All fine' })).toBeVisible();
 	});
+});
+
+test('undo a mistaken start from the message, and a completion from the walk', async ({ page }) => {
+	const { dog } = await clientWithDog('Oops');
+	const walk = await walkToday(dog.dog_id);
+	await page.goto('/');
+	await ready(page);
+	await card(page, 'Oops').getByRole('button', { name: 'Start' }).click();
+	await expect(card(page, 'Oops')).toContainText('In progress');
+	await page.getByRole('status').getByRole('button', { name: 'Undo' }).click();
+	await expect(page.getByText('Undone')).toBeVisible();
+	await expect(card(page, 'Oops')).toContainText('Scheduled');
+
+	await card(page, 'Oops').getByLabel(/More actions/).click();
+	await page.getByRole('button', { name: 'Mark completed without starting' }).click();
+	await expect(card(page, 'Oops')).toContainText('Completed');
+	await page.goto(`/walks/${walk.walk_id}`);
+	await ready(page);
+	await page.getByRole('button', { name: 'Undo completion' }).click();
+	await expect(page.locator('.page-head')).toContainText('Scheduled');
+	await expect(page.getByRole('button', { name: 'Undo completion' })).toHaveCount(0);
+});
+
+test('download a copy of everything', async ({ page }) => {
+	const { client, dog } = await clientWithDog('Copycat');
+	const walk = await walkToday(dog.dog_id, 'For the copy');
+	await page.goto('/account');
+	await ready(page);
+	const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download a copy' }).click()]);
+	expect(download.suggestedFilename()).toMatch(/^dog-walking-\d{4}-\d\d-\d\d\.json$/);
+	const copy = JSON.parse(readFileSync((await download.path())!, 'utf-8'));
+	expect(copy.clients).toContainEqual(expect.objectContaining({ client_id: client.client_id }));
+	expect(copy.dogs).toContainEqual(expect.objectContaining({ dog_id: dog.dog_id }));
+	expect(copy.walks).toContainEqual(expect.objectContaining({ walk_id: walk.walk_id, notes: 'For the copy' }));
 });

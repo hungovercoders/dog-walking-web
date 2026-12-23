@@ -1,4 +1,4 @@
 # The dog-walking-api commit `task screens` runs to seed and serve the pages.
 # Bump it when the UI needs a newer API; CI checks this exact sha out to .api/.
 repo: hungovercoders/dog-walking-api
-sha: 94a75ff5a1bd0606584e0cc7f7aaff5ef6330830
+sha: b5dcae14ed8dfb889e8bf8838b89fe2d7ebf8a80
