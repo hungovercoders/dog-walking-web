@@ -29,10 +29,24 @@ export function summaryText(s: DaySummary): string {
 	return parts.join(' · ');
 }
 
-/** The walk to put first: the one in progress, else the earliest still scheduled. */
-export function nowOrNext(walks: readonly Walk[]): Walk | undefined {
-	const byTime = [...walks].sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at));
-	return byTime.find((w) => w.status === 'in_progress') ?? byTime.find((w) => w.status === 'scheduled');
+const byTime = (a: Walk, b: Walk) => a.scheduled_at.localeCompare(b.scheduled_at);
+
+/**
+ * The walk to put first: today's walk in progress, else the latest one still in
+ * progress from an earlier day (`overdue`), else today's earliest still scheduled.
+ */
+export function nowOrNext(todays: readonly Walk[], overdue: readonly Walk[] = []): Walk | undefined {
+	const sorted = [...todays].sort(byTime);
+	return (
+		sorted.find((w) => w.status === 'in_progress') ??
+		[...overdue].sort(byTime).findLast((w) => w.status === 'in_progress') ??
+		sorted.find((w) => w.status === 'scheduled')
+	);
+}
+
+/** Open walks from earlier days, oldest first, without the one already shown as `focus`. */
+export function needsFinishing(overdue: readonly Walk[], focus?: Walk): Walk[] {
+	return overdue.filter((w) => w.walk_id !== focus?.walk_id).sort(byTime);
 }
 
 /** The rest of the day as a checklist: open walks by time, then completed, then cancelled. */

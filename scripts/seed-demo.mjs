@@ -95,9 +95,12 @@ const book = (dogs, day, hm, minutes, notes) =>
 		scheduled_at: zoned(day, hm, tz), duration_minutes: minutes, dog_ids: dogs.map((d) => d.dog_id), ...(notes ? { notes } : {})
 	});
 const d0 = today;
+const yesterday = shiftDay(today, -1);
 const d1 = shiftDay(today, 1);
 const d2 = shiftDay(today, 2);
 
+// Never started or completed: Today lists it under "Needs finishing".
+await book([mango], yesterday, '16:00', 45);
 const early = await book([pepper], d0, '07:30', 30, 'Quiet route, avoid the park.');
 await walks('POST', `/walks/${early.walk_id}/start`);
 await walks('POST', `/walks/${early.walk_id}/complete`, { notes: 'Calm today, no reactions.' });
