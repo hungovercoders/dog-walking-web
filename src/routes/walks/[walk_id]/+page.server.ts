@@ -111,6 +111,12 @@ export const actions: Actions = {
 		if (res.error || !res.data) return actionFail(res.response.status, res.error, { form: 'complete' });
 		afterAction(event);
 	},
+	reopen: async (event) => {
+		const { walks } = await api(event);
+		const res = await walks.POST('/walks/{walk_id}/reopen', { params: { path: { walk_id: event.params.walk_id } } });
+		if (res.error || !res.data) return actionFail(res.response.status, res.error, { form: 'reopen' });
+		afterAction(event);
+	},
 	report: async (event) => {
 		const data = await event.request.formData();
 		// Emptied text is sent as "" so the API clears the report.

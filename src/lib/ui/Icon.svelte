@@ -20,6 +20,8 @@
 		plus: '<path d="M5 12h14M12 5v14"/>',
 		search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
 		repeat: '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
+		undo: '<path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/>',
+		download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/>',
 		edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
 		trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>'
 	} as const;

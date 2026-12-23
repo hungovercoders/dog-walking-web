@@ -23,6 +23,7 @@ export const pages: { name: string; path: string }[] = [
 	{ name: 'clients', path: '/clients' },
 	{ name: 'client-detail', path: `/clients/${seed.clients.alice}` },
 	{ name: 'dog-detail', path: `/dogs/${seed.dogs.pepper}` },
+	{ name: 'account', path: '/account' },
 	{ name: 'privacy', path: '/privacy' }
 ];
 

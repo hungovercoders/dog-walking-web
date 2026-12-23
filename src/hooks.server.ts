@@ -10,7 +10,7 @@ import { safeRedirectPath } from '$lib/server/redirect';
 /** Pages for signing in, for signed-out visitors only. Everything else needs a session. */
 const PUBLIC_ROUTES = [/^\/sign-in(\/|$)/, /^\/sign-up(\/|$)/];
 /** Pages anyone may read, signed in or not. */
-const OPEN_ROUTES = [/^\/privacy\/?$/];
+const OPEN_ROUTES = [/^\/privacy\/?$/, /^\/account\/closed\/?$/];
 
 // Built once: the handler carries Clerk's options and clients.
 const clerkHandle = withClerkHandler();

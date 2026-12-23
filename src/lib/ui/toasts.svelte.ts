@@ -9,7 +9,7 @@ class Toasts {
 	items = $state<Toast[]>([]);
 	#next = 0;
 
-	push(message: ToastMessage, ms = 4000) {
+	push(message: ToastMessage, ms = message.undo ? 10_000 : 4000) {
 		const id = ++this.#next;
 		this.items = [...this.items, { ...message, id }];
 		setTimeout(() => this.dismiss(id), ms);

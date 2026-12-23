@@ -3,6 +3,7 @@
 	import { CANCELLATION_REASONS } from '$lib/api';
 	import Icon from '$lib/ui/Icon.svelte';
 	import { feedback } from '$lib/ui/enhance';
+	import { undoAction } from '$lib/ui/walk';
 
 	/** `label` names the walk in the confirm button: "09:00 walk with Biscuit, Rex". */
 	let { id, label, action }: { id: string; label: string; action: string } = $props();
@@ -30,6 +31,7 @@
 		{action}
 		use:enhance={feedback({
 			success: 'Walk cancelled',
+			undo: undoAction(id),
 			toastErrors: true,
 			after: (result) => {
 				if (result.type !== 'failure') close();
@@ -37,7 +39,7 @@
 		})}
 	>
 		<h2 id="cancel-title-{id}">Cancel this walk?</h2>
-		<p class="meta">{label[0].toUpperCase() + label.slice(1)}. Cancelling can’t be undone.</p>
+		<p class="meta">{label[0].toUpperCase() + label.slice(1)}. You can undo it for 10 minutes.</p>
 		<fieldset class="choice-cards">
 			<legend>Why is it cancelled?</legend>
 			{#each CANCELLATION_REASONS as r (r.value)}

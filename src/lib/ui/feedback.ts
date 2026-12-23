@@ -4,6 +4,8 @@ export type ToastKind = 'ok' | 'error';
 export interface ToastMessage {
 	kind: ToastKind;
 	text: string;
+	/** The address that takes it back, for a button in the toast. */
+	undo?: string;
 }
 
 /** The subset of SvelteKit's ActionResult these rules read. */
@@ -21,14 +23,14 @@ export type ResultLike =
  *   (forms on the page they post to show it inline instead);
  * - an unexpected error always shows.
  */
-export function toastFor(result: ResultLike, success?: string, toastErrors = false): ToastMessage | null {
+export function toastFor(result: ResultLike, success?: string, toastErrors = false, undo?: string): ToastMessage | null {
 	switch (result.type) {
 		case 'redirect':
-			return success ? { kind: 'ok', text: success } : null;
+			return success ? done(success, undo) : null;
 		case 'success': {
 			const notice = result.data?.notice;
 			if (typeof notice === 'string' && notice) return { kind: 'ok', text: notice };
-			return success ? { kind: 'ok', text: success } : null;
+			return success ? done(success, undo) : null;
 		}
 		case 'failure': {
 			if (!toastErrors) return null;
@@ -38,6 +40,10 @@ export function toastFor(result: ResultLike, success?: string, toastErrors = fal
 		case 'error':
 			return { kind: 'error', text: errorCopy(result.status ?? 500).title };
 	}
+}
+
+function done(text: string, undo: string | undefined): ToastMessage {
+	return undo ? { kind: 'ok', text, undo } : { kind: 'ok', text };
 }
 
 /** Title and explanation for an error page, by HTTP status. `signedIn` is

@@ -7,6 +7,8 @@ const OFFLINE = { kind: 'error', text: 'You’re offline. Nothing was changed: t
 export interface FeedbackOptions {
 	/** Toast shown when the action succeeds or redirects. */
 	success?: string;
+	/** The action that takes it back, offered in the toast. */
+	undo?: string;
 	/** Ask first; a "no" cancels the submission. */
 	confirm?: string;
 	/** Toast the action's failure message (for forms posting to another page). */
@@ -58,7 +60,7 @@ export function feedback(opts: FeedbackOptions = {}): SubmitFunction {
 				settle();
 				return;
 			}
-			const toast = toastFor(result as ResultLike, opts.success, opts.toastErrors);
+			const toast = toastFor(result as ResultLike, opts.success, opts.toastErrors, opts.undo);
 			if (toast) toasts.push(toast);
 			await update({ reset: opts.reset ?? true });
 			settle();

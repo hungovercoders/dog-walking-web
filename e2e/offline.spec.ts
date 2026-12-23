@@ -147,3 +147,23 @@ test('signing out leaves no client data on the phone', async ({ page, context })
 	expect(everything).not.toContain('Olwen');
 	expect(everything).not.toContain('No Signal Lane');
 });
+
+// Here because this walker is used by no other test, and it is the last of them.
+test('closing the account deletes everything, on the phone too', async ({ page }) => {
+	await openToday(page);
+	await page.goto('/account');
+	await page.waitForLoadState('networkidle');
+	const confirm = page.getByLabel(/to confirm/);
+	await confirm.fill('close it');
+	await page.getByRole('button', { name: 'Delete everything' }).click();
+	await expect(page.getByRole('alert')).toContainText('Nothing was deleted');
+	expect((await (await fetch(`${api}/clients`, { headers })).json()).clients).toHaveLength(1);
+
+	await confirm.fill('Close my account');
+	await page.getByRole('button', { name: 'Delete everything' }).click();
+	await expect(page.getByRole('heading', { name: 'Your account is closed' })).toBeVisible();
+	await expect.poll(() => savedPaths(page)).toEqual([]);
+	for (const list of ['clients', 'dogs', 'walks']) {
+		expect(await (await fetch(`${api}/${list}`, { headers })).json()).toEqual({ [list]: [] });
+	}
+});
