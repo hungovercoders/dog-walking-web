@@ -1,7 +1,7 @@
 # Deploys every pull request to a Worker Preview and comments the URL.
 #
 # One Preview, named `preview`, so its origin is stable and can be listed in
-# the API's CLERK_AUTHORIZED_PARTIES. The newest push to any open PR wins. The
+# the staging API's CLERK_AUTHORIZED_PARTIES. The newest push to any open PR wins. The
 # Preview is recreated on every run so it always starts from the Previews Base
 # (where CLERK_SECRET_KEY lives, set once in the dashboard or with
 # `wrangler preview base-config secret put`), and deleted when the PR closes.
