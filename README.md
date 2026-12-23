@@ -130,8 +130,16 @@ ran, so in-progress timings are the same on every run.
 
 ## Deploy
 
-`.github/workflows/deploy.yml` builds and runs `wrangler deploy` on every
-push to `main`. It needs the repository secrets `CLOUDFLARE_API_TOKEN` and
+On every push to `main`, `.github/workflows/deploy.yml` runs all of `ci.yml`
+on that commit and stops if any job fails. Otherwise it builds, runs
+`wrangler deploy`, and requests `/sign-in` on the live site; the run fails if
+that does not return 200.
+
+To go back to the previous version, run `npx wrangler rollback`. For an
+earlier one, find its id with `npx wrangler versions list` and run
+`npx wrangler rollback <version-id>`.
+
+The workflow needs the repository secrets `CLOUDFLARE_API_TOKEN` and
 `CLOUDFLARE_ACCOUNT_ID`. The Worker itself needs:
 
 - `CLERK_SECRET_KEY` as a secret: `npx wrangler secret put CLERK_SECRET_KEY`

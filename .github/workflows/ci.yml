@@ -1,9 +1,13 @@
 name: ci
 
+# Pull requests run this directly; on main, deploy.yml calls it and deploys
+# only when every job passes.
 on:
-  push:
-    branches: [main]
   pull_request:
+  workflow_call:
+    secrets:
+      API_REPO_TOKEN:
+        required: false
 
 permissions:
   contents: read
