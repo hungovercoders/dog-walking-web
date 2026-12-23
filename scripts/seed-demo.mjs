@@ -69,7 +69,8 @@ const walks = (m, p, b) => call(walksUrl, m, p, b);
 
 const alice = await clients('POST', '/clients', {
 	name: 'Alice Ahmed', email: 'alice@example.com', phone: '+44 7700 900001',
-	address: '1 Park Lane, Cardiff CF10 3AA', notes: 'Key safe by the back door, code 4821.'
+	address: '1 Park Lane, Cardiff CF10 3AA', notes: 'Key safe by the back door, code 4821.',
+	vet_name: 'Canton Vets', vet_phone: '+44 7700 900010', emergency_contact_name: 'Sam Ahmed', emergency_contact_phone: '+44 7700 900011'
 });
 const ben = await clients('POST', '/clients', {
 	name: 'Ben Brooks', email: 'ben.brooks@example.com', phone: '+44 7700 900002', address: '14 Cathedral Road, Cardiff'
@@ -78,17 +79,20 @@ const chloe = await clients('POST', '/clients', {
 	name: 'Chloe Davies', phone: '+44 7700 900003', address: '7 Llandaff Fields Cottages', notes: "Works nights; text, don't call."
 });
 const biscuit = await clients('POST', '/dogs', {
-	client_id: alice.client_id, name: 'Biscuit', breed: 'Cockapoo', date_of_birth: '2022-05-14', notes: 'Pulls on the lead near squirrels.'
+	client_id: alice.client_id, name: 'Biscuit', breed: 'Cockapoo', date_of_birth: '2022-05-14', cautions: ['pulls_on_lead'], notes: 'Worst near squirrels.'
 });
 const rex = await clients('POST', '/dogs', {
-	client_id: alice.client_id, name: 'Rex', breed: 'Labrador', date_of_birth: '2019-09-02', notes: 'Older boy, keep walks under an hour.'
+	client_id: alice.client_id, name: 'Rex', breed: 'Labrador', date_of_birth: '2019-09-02', cautions: ['senior'], notes: 'Keep walks under an hour.'
 });
 const mango = await clients('POST', '/dogs', {
 	client_id: ben.client_id, name: 'Mango', breed: 'Border Collie', date_of_birth: '2023-03-30'
 });
 const pepper = await clients('POST', '/dogs', {
-	client_id: chloe.client_id, name: 'Pepper', breed: 'Jack Russell', notes: 'Reactive to other small dogs.'
+	client_id: chloe.client_id, name: 'Pepper', breed: 'Jack Russell', cautions: ['reactive_to_dogs'], notes: 'Small dogs most of all.'
 });
+
+const cerys = await clients('POST', '/clients', { name: 'Cerys Cole' });
+await clients('POST', `/clients/${cerys.client_id}/archive`);
 
 const book = (dogs, day, hm, minutes, notes) =>
 	walks('POST', '/walks', {

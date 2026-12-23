@@ -3,8 +3,9 @@
 	import OverlapWarning from '$lib/ui/OverlapWarning.svelte';
 	import EmptyState from '$lib/ui/EmptyState.svelte';
 	import Icon from '$lib/ui/Icon.svelte';
+	import { cautionLine, reactiveWarning } from '$lib/ui/cautions';
 	import { feedback } from '$lib/ui/enhance';
-	import { buildRoster, dogsByClient } from '$lib/ui/roster';
+	import { buildRoster, dogsByClient, walkParty } from '$lib/ui/roster';
 	import { DURATION_PRESETS } from '$lib/ui/schedule';
 	import type { ActionData, PageData } from './$types';
 
@@ -13,8 +14,15 @@
 	type Values = { scheduled_at?: string; duration_minutes?: string; dog_ids?: string[]; notes?: string; field?: string };
 	const v = $derived({ ...data.initial, ...((form?.values ?? {}) as Values) } as Values);
 	const field = $derived((form?.values as Values | undefined)?.field);
-	const groups = $derived(dogsByClient(buildRoster(data.dogs, data.clients)));
+	const roster = $derived(buildRoster(data.dogs, data.clients));
+	const groups = $derived(dogsByClient(roster));
 	const chosen = $derived(new Set(v.dog_ids ?? []));
+	// Follows the ticks, so a pair to keep apart shows before booking.
+	let ticked = $derived(v.dog_ids ?? []);
+	const reactive = $derived(reactiveWarning(walkParty({ dog_ids: ticked }, roster), data.locale));
+	function readTicked() {
+		if (formEl) ticked = new FormData(formEl).getAll('dog_ids').map(String);
+	}
 	const presetChosen = $derived((DURATION_PRESETS as readonly number[]).includes(Number(v.duration_minutes)));
 
 	const errorId = 'schedule-error';
@@ -35,6 +43,7 @@
 		const allOn = boxes.every((b) => b.checked);
 		for (const b of boxes) b.checked = !allOn;
 		(e.currentTarget as HTMLButtonElement).setAttribute('aria-pressed', String(!allOn));
+		readTicked();
 	}
 </script>
 
@@ -43,7 +52,7 @@
 <a class="back" href="/walks"><Icon name="left" />Walks</a>
 <h1>{data.bookingAgain ? 'Book again' : 'Schedule a walk'}</h1>
 
-{#if data.dogs.length === 0}
+{#if groups.length === 0}
 	<EmptyState message="You need a dog before you can schedule a walk." href="/clients" action="Add a client and their dogs" />
 {:else}
 	{#if form && 'message' in form && form.message}<p class="problem" id={errorId} role="alert">{form.message}</p>{/if}
@@ -70,7 +79,7 @@
 			</label>
 		</fieldset>
 
-		<fieldset aria-describedby={field === 'dog_ids' ? errorId : undefined}>
+		<fieldset aria-describedby={field === 'dog_ids' ? errorId : undefined} onchange={readTicked}>
 			<legend>Dogs</legend>
 			{#each groups as group (group.client?.client_id ?? 'none')}
 				<div class="dog-group">
@@ -86,12 +95,13 @@
 						<label class="check">
 							<input type="checkbox" name="dog_ids" value={dog.dog_id} checked={chosen.has(dog.dog_id)} />
 							<span>{dog.name}
-								{#if dog.notes}<span class="hint"><span class="caution"><Icon name="alert" /></span> {dog.notes}</span>{/if}
+								{#if cautionLine(dog)}<span class="hint"><span class="caution"><Icon name="alert" /></span> {cautionLine(dog)}</span>{/if}
 							</span>
 						</label>
 					{/each}
 				</div>
 			{/each}
+			<div aria-live="polite">{#if reactive}<div class="callout warn"><Icon name="alert" /><span>{reactive}</span></div>{/if}</div>
 		</fieldset>
 
 		<label>Notes <textarea name="notes" placeholder="Meeting point, route, anything to remember">{v.notes ?? ''}</textarea></label>

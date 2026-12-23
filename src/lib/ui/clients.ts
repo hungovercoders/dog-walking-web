@@ -39,10 +39,10 @@ export function resultsLabel(n: number): string {
 	return plural(n, 'result', 'results');
 }
 
-/** The confirm text for removing a client, naming what goes with them. */
-export function removeClientPrompt(name: string, dogCount: number): string {
-	if (dogCount === 0) return `Remove ${name}?`;
-	return `Remove ${name} and their ${plural(dogCount, 'dog', 'dogs')}?`;
+/** The confirm text for deleting a client for good, naming what goes with them. */
+export function deleteClientPrompt(name: string, dogCount: number): string {
+	const who = dogCount === 0 ? name : `${name} and their ${plural(dogCount, 'dog', 'dogs')}`;
+	return `Delete ${who} permanently? This cannot be undone.`;
 }
 
 /** The first non-empty line of a note. */

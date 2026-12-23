@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * List walks
-         * @description The walker's walks, soonest first, optionally limited to a window of scheduled times and to one status.
+         * @description The walker's walks, soonest first unless order says otherwise, optionally limited to a window of scheduled times, one status, one dog and one client; the filters combine. Without a limit every matching walk is returned. With one, a response that is not the last page carries next_cursor: pass it as cursor, with the same filters and order, for the next page.
          */
         get: operations["listWalks"];
         put?: never;
@@ -156,6 +156,8 @@ export interface components {
         };
         WalkList: {
             walks: components["schemas"]["Walk"][];
+            /** @description Fetches the next page; absent on the last one and when no limit was given. */
+            next_cursor?: string;
         };
         ScheduleWalkRequest: {
             /** Format: date-time */
@@ -224,6 +226,16 @@ export interface operations {
                 scheduled_to?: string;
                 /** @description Only walks in this status. */
                 status?: "scheduled" | "in_progress" | "completed" | "cancelled";
+                /** @description Only walks this dog is booked on. */
+                dog_id?: string;
+                /** @description Only walks for one of this client's dogs, including walks whose dog has since been removed. */
+                client_id?: string;
+                /** @description By scheduled time. latest_first suits a history. */
+                order?: "soonest_first" | "latest_first";
+                /** @description The most walks to return. Without it, all of them. */
+                limit?: number;
+                /** @description The next_cursor of the previous page. Opaque - do not build one. */
+                cursor?: string;
             };
             header?: never;
             path?: never;
@@ -240,7 +252,7 @@ export interface operations {
                     "application/json": components["schemas"]["WalkList"];
                 };
             };
-            /** @description Malformed filter - a scheduled_from or scheduled_to that is not a date-time, or a status outside the declared statuses. */
+            /** @description Malformed filter - a scheduled_from or scheduled_to that is not a date-time, a status or order outside the declared ones, a dog_id or client_id that is not a uuid, a limit outside 1 to 100, or a cursor this API did not issue. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -274,7 +286,7 @@ export interface operations {
                     "application/json": components["schemas"]["Walk"];
                 };
             };
-            /** @description Invalid walk - no dog_ids, a dog_id that is not one of the walker's dogs, or a duration_minutes below 1. */
+            /** @description Invalid walk - no dog_ids, a dog_id that is not one of the walker's dogs or is an archived one, or a duration_minutes below 1. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -334,7 +346,7 @@ export interface operations {
                     "application/json": components["schemas"]["Walk"];
                 };
             };
-            /** @description Invalid update - no dog_ids, a dog_id that is not one of the walker's dogs, a duration_minutes below 1, or completion_notes that are not text. */
+            /** @description Invalid update - no dog_ids, a dog_id that is not one of the walker's dogs or is an archived one, a duration_minutes below 1, or completion_notes that are not text. */
             400: {
                 headers: {
                     [name: string]: unknown;

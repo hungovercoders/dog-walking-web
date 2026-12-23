@@ -2,20 +2,30 @@
 	import { enhance } from '$app/forms';
 	import { formatAge, formatBirthDate } from '$lib/api';
 	import Icon from '$lib/ui/Icon.svelte';
+	import EmergencyCard from '$lib/components/EmergencyCard.svelte';
+	import WalkHistory from '$lib/components/WalkHistory.svelte';
+	import ClientFields from '$lib/ui/ClientFields.svelte';
+	import DogFields from '$lib/ui/DogFields.svelte';
 	import DogAvatar from '$lib/ui/DogAvatar.svelte';
 	import EmptyState from '$lib/ui/EmptyState.svelte';
+	import { cautionLine } from '$lib/ui/cautions';
 	import { feedback } from '$lib/ui/enhance';
 	import { joinMeta } from '$lib/ui/format';
-	import { dialable, firstLine, mapsUrl, removeClientPrompt } from '$lib/ui/clients';
+	import { dialable, firstLine, mapsUrl, deleteClientPrompt } from '$lib/ui/clients';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 	let editing = $state(false);
 	let addOpen = $state(false);
-	const v = $derived((form?.values ?? {}) as Record<string, string | undefined>);
+	const v = $derived((form?.values ?? {}) as Record<string, string | undefined> & { cautions?: string[] });
 	const failedForm = $derived(v.form);
 	const nameInvalid = (which: string) => failedForm === which && v.field === 'name';
 	const client = $derived(data.client);
+	const activeDogs = $derived(data.dogs.filter((d) => !d.archived_at));
+	const dogNames = $derived(Object.fromEntries(data.dogs.map((d) => [d.dog_id, d.name])));
+	const scheduleHref = $derived(
+		activeDogs.length && !client.archived_at ? `/walks/new?${activeDogs.map((d) => `dog_id=${d.dog_id}`).join('&')}` : undefined
+	);
 	// A failed save opens the editor to show what went wrong; Close still closes it.
 	$effect(() => {
 		if (failedForm === 'update') editing = true;
@@ -48,7 +58,16 @@
 	</button>
 </div>
 
-{#if form?.message && failedForm !== 'addDog' && failedForm !== 'delete' && !nameInvalid('update') && (failedForm !== 'update' || editing)}
+{#if client.archived_at}
+	<div class="callout archived">
+		<Icon name="info" />
+		<div>
+			<p>Archived. They are not offered when you schedule a walk.</p>
+			<form method="POST" action="?/restore" use:enhance={feedback({ success: 'Client restored' })}><button class="secondary">Restore</button></form>
+		</div>
+	</div>
+{/if}
+{#if form?.message && failedForm !== 'addDog' && failedForm !== 'delete' && failedForm !== 'archive' && !nameInvalid('update') && (failedForm !== 'update' || editing)}
 	<p class="problem" role="alert">{form.message}</p>
 {/if}
 
@@ -71,10 +90,7 @@
 				/>
 				{#if nameInvalid('update')}<span class="field-error" id="client-name-error"><Icon name="alert" />{form?.message}</span>{/if}
 			</label>
-			<label>Email <input name="email" type="email" value={v.email ?? client.email ?? ''} /></label>
-			<label>Phone <input name="phone" type="tel" value={v.phone ?? client.phone ?? ''} /></label>
-			<label>Address <input name="address" value={v.address ?? client.address ?? ''} /></label>
-			<label>Notes <textarea name="notes" placeholder="Access, keys, preferences">{v.notes ?? client.notes ?? ''}</textarea></label>
+			<ClientFields values={failedForm === 'update' ? (v as Partial<typeof client>) : client} />
 			<div class="actions"><button>Save</button></div>
 		</form>
 	</section>
@@ -103,6 +119,8 @@
 		{#if !client.address && !client.phone && !client.email}<div class="meta">No contact details yet. Use Edit to add them.</div>{/if}
 	</section>
 
+	<EmergencyCard {client} />
+
 	{#if client.notes}
 		<div class="callout notes">
 			<Icon name="info" />
@@ -124,16 +142,17 @@
 	<article class="card dog">
 		<DogAvatar name={dog.name} id={dog.dog_id} />
 		<div class="body">
-			<h3><a class="stretched" href="/dogs/{dog.dog_id}">{dog.name}</a></h3>
+			<h3><a class="stretched" href="/dogs/{dog.dog_id}">{dog.name}</a>{#if dog.archived_at}<span class="meta"> · Archived</span>{/if}</h3>
 			<div class="meta">{dogMeta(dog)}</div>
-			{#if dog.notes}
-				<div class="note"><span class="caution"><Icon name="alert" /></span><span>{firstLine(dog.notes)}</span></div>
+			{#if cautionLine(dog)}
+				<div class="note"><span class="caution"><Icon name="alert" /></span><span>{firstLine(cautionLine(dog))}</span></div>
 			{/if}
 		</div>
 		<Icon name="right" class="muted" />
 	</article>
 {/each}
 
+{#if !client.archived_at}
 <details class="collapse add-dog" bind:open={addOpen}>
 	<summary><span class="row"><Icon name="plus" />Add a dog</span><Icon name="right" class="chev" /></summary>
 	<div class="collapse-body">
@@ -155,13 +174,23 @@
 				/>
 				{#if nameInvalid('addDog')}<span class="field-error" id="dog-name-error"><Icon name="alert" />{form?.message}</span>{/if}
 			</label>
-			<label>Breed <input name="breed" value={failedForm === 'addDog' ? (v.breed ?? '') : ''} /></label>
-			<label>Date of birth <input name="date_of_birth" type="date" max={data.today} value={failedForm === 'addDog' ? (v.date_of_birth ?? '') : ''} /></label>
-			<label>Notes <textarea name="notes" placeholder="Temperament, health, anything to watch for">{failedForm === 'addDog' ? (v.notes ?? '') : ''}</textarea></label>
+			<DogFields today={data.today} values={failedForm === 'addDog' ? v : {}} />
 			<div class="actions"><button>Add dog</button></div>
 		</form>
 	</div>
 </details>
+{/if}
+
+<WalkHistory {...data.history} names={dogNames} {scheduleHref} />
+
+{#if !client.archived_at}
+	<section class="archive" aria-labelledby="archive">
+		<h2 id="archive">Not walking for them any more?</h2>
+		<p class="meta">Archiving takes {client.name} and their dogs off your lists and keeps their record. You can restore them at any time.</p>
+		{#if form?.message && failedForm === 'archive'}<p class="problem" role="alert">{form.message}</p>{/if}
+		<form method="POST" action="?/archive" use:enhance={feedback({ success: 'Client archived' })}><button class="secondary">Archive client</button></form>
+	</section>
+{/if}
 
 <section class="danger-zone" aria-labelledby="danger-zone">
 	<h2 id="danger-zone">Danger zone</h2>
@@ -169,14 +198,16 @@
 	<form
 		method="POST"
 		action="?/delete"
-		use:enhance={feedback({ confirm: removeClientPrompt(client.name, data.dogs.length), success: 'Client removed' })}
+		use:enhance={feedback({ confirm: deleteClientPrompt(client.name, data.dogs.length), success: 'Client deleted' })}
 	>
-		<button class="danger"><Icon name="trash" />Remove client</button>
+		<button class="danger"><Icon name="trash" />Delete permanently</button>
 	</form>
-	<p class="meta">Their dogs are removed too. Closed walks stay in your history.</p>
+	<p class="meta">Deletes their details, their dogs and the notes on their walks, for good. Your history keeps only that the walks happened.</p>
 </section>
 
 <style>
+	.archived p { margin: 0 0 var(--space-2); }
+	.archive { margin-top: var(--space-5); }
 	.contact {
 		display: flex;
 		flex-wrap: wrap;

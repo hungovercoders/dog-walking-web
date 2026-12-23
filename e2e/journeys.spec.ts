@@ -195,10 +195,83 @@ test('a client whose dog has an open walk is not removed, and the page says why'
 	await page.goto(`/clients/${client.client_id}`);
 	await ready(page);
 	page.on('dialog', (dialog) => dialog.accept());
-	await page.getByRole('button', { name: 'Remove client' }).click();
+	await page.getByRole('button', { name: 'Delete permanently' }).click();
 	await expect(page.getByRole('alert')).toContainText('open walk');
 	await page.reload();
 	await expect(page.getByRole('heading', { level: 1 })).toContainText('Booked');
+});
+
+test('archive a client, find their walk under their name, and restore them', async ({ page }) => {
+	const { client, dog } = await clientWithDog('Paused');
+	const walk = await walkToday(dog.dog_id);
+	await create(`/walks/${walk.walk_id}/complete`, {});
+	await page.goto(`/clients/${client.client_id}`);
+	await ready(page);
+	await page.getByRole('button', { name: 'Archive client' }).click();
+	await expect(page.getByText('Archived. They are not offered')).toBeVisible();
+
+	await page.goto('/walks/new');
+	await expect(page.getByRole('checkbox', { name: 'Paused' })).toHaveCount(0);
+	await page.goto(`/walks/${walk.walk_id}`);
+	await expect(page.locator('main')).toContainText('45 min with Paused');
+
+	await page.goto('/clients');
+	await ready(page);
+	await page.locator('summary', { hasText: 'Archived' }).click();
+	await page.getByRole('link', { name: 'Paused’s owner' }).click();
+	await page.getByRole('button', { name: 'Restore' }).click();
+	await expect(page.getByRole('button', { name: 'Archive client' })).toBeVisible();
+});
+
+test('record a caution and a vet, and see them on a walk', async ({ page }) => {
+	const { client, dog } = await clientWithDog('Snappy');
+	const { dog: other } = await clientWithDog('Growler');
+	for (const id of [dog.dog_id, other.dog_id]) {
+		await page.goto(`/dogs/${id}`);
+		await ready(page);
+		await page.getByRole('checkbox', { name: 'Reactive to dogs' }).press('Space');
+		await page.getByRole('button', { name: 'Save' }).click();
+		await expect(page.locator('.callout', { hasText: 'Reactive to dogs' })).toBeVisible();
+	}
+	await page.goto(`/clients/${client.client_id}`);
+	await ready(page);
+	await page.getByRole('button', { name: 'Edit' }).click();
+	await page.locator('summary', { hasText: 'Vet and emergency contact' }).click();
+	await page.getByLabel('Vet', { exact: true }).fill('Canton Vets');
+	await page.getByLabel('Vet’s phone').fill('029 2000 0001');
+	await page.getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByRole('link', { name: 'Call vet' })).toBeVisible();
+
+	// Schedule from the dog's page: it is already ticked.
+	await page.goto(`/dogs/${dog.dog_id}`);
+	await page.getByRole('link', { name: 'Schedule' }).click();
+	await expect(page.getByRole('checkbox', { name: 'Snappy' })).toBeChecked();
+	await ready(page);
+	await tick(page, 'Growler');
+	const warning = page.getByText(/Growler.* are both reactive to dogs|Snappy.* are both reactive to dogs/);
+	await expect(warning).toBeVisible();
+	await page.getByLabel('When').fill(`${seed.today}T22:00`);
+	await page.getByRole('button', { name: 'Schedule walk' }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toContainText('22:00');
+	await expect(warning).toBeVisible();
+	await page.getByRole('button', { name: 'Start walk' }).click();
+	await expect(page.getByRole('link', { name: 'Call vet' })).toHaveAttribute('href', 'tel:02920000001');
+});
+
+test('a dog’s page shows its walks, more of them on request', async ({ page }) => {
+	const { dog } = await clientWithDog('Regular');
+	for (let day = 10; day < 17; day++) {
+		const walk = await create('/walks', { scheduled_at: `2026-01-${day}T09:00:00Z`, duration_minutes: 30, dog_ids: [dog.dog_id] });
+		await create(`/walks/${walk.walk_id}/complete`, { completion_notes: `Day ${day}` });
+	}
+	await page.goto(`/dogs/${dog.dog_id}`);
+	await ready(page);
+	const reports = page.getByText(/How it went: Day/);
+	await expect(reports).toHaveCount(5);
+	await expect(reports.first()).toHaveText('How it went: Day 16');
+	await page.getByRole('link', { name: 'Show more' }).click();
+	await expect(reports).toHaveCount(7);
+	await expect(page.getByRole('link', { name: 'Show more' })).toHaveCount(0);
 });
 
 test.describe('without JavaScript', () => {
