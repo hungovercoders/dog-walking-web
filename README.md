@@ -14,7 +14,7 @@ owns none of their contracts.
 | **dog-walking-web** (this) | the UI, built against the pinned contracts and their mocks |
 
 `contracts.lock` names the released contract surface this app is built
-against (`clients/v1.3.0`, `walks/v1.3.0`, with the commit sha of each).
+against (`clients/v2.0.0`, `walks/v2.0.0`, with the commit sha of each).
 `task contracts:fetch` resolves it into read-only `.contracts/<service>/`;
 `task types:generate` turns the pinned OpenAPI into the TypeScript under
 `src/lib/api/generated/`, which is committed so the app builds without the
@@ -64,8 +64,8 @@ task dev:mocks         # npm run dev with the two mock URLs and API_DEV_BEARER=m
 task mocks:down
 ```
 
-`task dev:mocks` sets `API_CLIENTS_URL=http://localhost:8585/rest/Clients+API/1.3.0`,
-`API_WALKS_URL=http://localhost:8585/rest/Walks+API/1.3.0` and
+`task dev:mocks` sets `API_CLIENTS_URL=http://localhost:8585/rest/Clients+API/2.0.0`,
+`API_WALKS_URL=http://localhost:8585/rest/Walks+API/2.0.0` and
 `API_DEV_BEARER=mock` (the mocks accept any token).
 
 What the mocks can and cannot show:

@@ -15,5 +15,7 @@ export async function everything(clients: ClientsApi, walks: WalksApi) {
 		all.push(...res.data.walks);
 		cursor = res.data.next_cursor;
 	} while (cursor);
-	return { exported_at: new Date().toISOString(), clients: roster.clients, dogs: roster.dogs, walks: all };
+	const series = await walks.GET('/series', { params: { query: { include_ended: true } } });
+	if (series.error || !series.data) loadError(series.response.status, series.error);
+	return { exported_at: new Date().toISOString(), clients: roster.clients, dogs: roster.dogs, series: series.data.series, walks: all };
 }

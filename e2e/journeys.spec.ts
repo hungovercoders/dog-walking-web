@@ -40,6 +40,14 @@ async function walkToday(dogId: string, notes?: string) {
 	return create('/walks', { scheduled_at: `${seed.today}T12:00:00Z`, duration_minutes: 45, dog_ids: [dogId], notes });
 }
 
+function shiftDay(day: string, days: number): string {
+	return new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+}
+/** The first Monday from `day` on. */
+function nextMonday(day: string): string {
+	return shiftDay(day, (8 - new Date(`${day}T00:00:00Z`).getUTCDay()) % 7);
+}
+
 const card = (page: Page, dog: string): Locator => page.locator('article.card').filter({ hasText: dog });
 /** Tick a dog from the keyboard: a tap can land on the tab bar that is fixed
  * over the bottom of the page, depending on how many dogs come first. */
@@ -332,4 +340,62 @@ test('download a copy of everything', async ({ page }) => {
 	expect(copy.clients).toContainEqual(expect.objectContaining({ client_id: client.client_id }));
 	expect(copy.dogs).toContainEqual(expect.objectContaining({ dog_id: dog.dog_id }));
 	expect(copy.walks).toContainEqual(expect.objectContaining({ walk_id: walk.walk_id, notes: 'For the copy' }));
+});
+
+test('book a walk every week, move the later ones, pause it and end it', async ({ page }) => {
+	const { dog } = await clientWithDog('Weekly');
+	await page.goto(`/walks/new?dog_id=${dog.dog_id}`);
+	await ready(page);
+	// A Monday a few weeks ahead, so the walks do not depend on the day this runs.
+	const start = nextMonday(shiftDay(seed.today, 14));
+	const day = (n: number) => shiftDay(start, n);
+	const local = (n: number, time: string) => `${day(n)}T${time}`;
+	await page.getByLabel('When').fill(local(0, '09:00'));
+	await page.getByRole('checkbox', { name: 'Repeat every week' }).check();
+	await page.getByRole('checkbox', { name: 'Mon' }).check();
+	await page.getByRole('checkbox', { name: 'Thu' }).check();
+	await page.getByRole('button', { name: 'Schedule walk' }).click();
+	await expect(page.getByRole('heading', { level: 1, name: 'Monday and Thursday at 09:00' })).toBeVisible();
+	await expect(page.locator('.upcoming li')).toHaveCount(5);
+
+	/** The scheduled walks of the series as "day time", on the seeded zone's clock. */
+	const scheduled = async () => {
+		const res = await fetch(`${api}/walks?dog_id=${dog.dog_id}&status=scheduled`, { headers });
+		const { walks } = (await res.json()) as { walks: { scheduled_at: string }[] };
+		return walks.map((w) => new Date(w.scheduled_at).toLocaleString('sv-SE', { timeZone: seed.tz }).slice(0, 16).replace(' ', 'T'));
+	};
+	expect(await scheduled()).toHaveLength(16);
+
+	// From the second Monday's walk: this and all later ones.
+	await page.locator('.upcoming a').nth(2).click();
+	await page.getByRole('link', { name: 'Repeats every week' }).click();
+	await ready(page);
+	await page.locator('summary', { hasText: 'Change this and later walks' }).click();
+	const change = page.locator('form[action="?/update"]');
+	await expect(change.getByLabel('From')).toHaveValue(day(7));
+	await change.getByLabel('Time').fill('10:30');
+	await change.getByRole('button', { name: 'Save changes' }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toContainText('10:30');
+	expect((await scheduled()).slice(0, 4)).toEqual([local(0, '09:00'), local(3, '09:00'), local(7, '10:30'), local(10, '10:30')]);
+
+	await page.locator('summary', { hasText: 'Pause for a holiday' }).click();
+	const pause = page.locator('form[action="?/pause"]');
+	await pause.getByLabel('First day').fill(day(7));
+	await pause.getByLabel('Last day').fill(day(13));
+	await pause.getByRole('button', { name: 'Pause' }).click();
+	await expect(page.getByText('No walks from')).toBeVisible();
+	expect((await scheduled()).slice(0, 3)).toEqual([local(0, '09:00'), local(3, '09:00'), local(14, '10:30')]);
+	await page.getByRole('button', { name: 'Remove' }).click();
+	await expect(page.getByText('No walks from')).toHaveCount(0);
+	expect(await scheduled()).toHaveLength(16);
+
+	await page.locator('summary', { hasText: 'Cancel this and later walks' }).click();
+	const end = page.locator('form[action="?/end"]');
+	await end.getByLabel('From').fill(day(7));
+	await end.getByRole('button', { name: 'Cancel walks' }).click();
+	await expect(page.locator('main')).toContainText('Until');
+	expect(await scheduled()).toEqual([local(0, '09:00'), local(3, '09:00')]);
+
+	await page.goto('/series');
+	await expect(page.locator('article.card').filter({ hasText: 'Weekly' })).toContainText('Monday and Thursday at 10:30');
 });

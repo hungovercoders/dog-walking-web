@@ -33,6 +33,7 @@
 		{/each}
 	</nav>
 	<div class="row">
+		<a href="/series">Repeating</a>
 		{#if data.weekStart !== data.thisWeek}<a href={link(data.thisWeek)}>This week</a>{/if}
 		<details class="jump">
 			<summary class="button ghost"><Icon name="calendar" />Jump to date</summary>

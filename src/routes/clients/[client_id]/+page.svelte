@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { formatAge, formatBirthDate } from '$lib/api';
+	import { LIMITS } from '$lib/ui/limits';
 	import Icon from '$lib/ui/Icon.svelte';
 	import EmergencyCard from '$lib/components/EmergencyCard.svelte';
 	import WalkHistory from '$lib/components/WalkHistory.svelte';
@@ -82,7 +83,7 @@
 			<label>
 				Name
 				<input
-					name="name"
+					name="name" maxlength={LIMITS.name}
 					required
 					value={v.name ?? client.name}
 					aria-invalid={nameInvalid('update') ? 'true' : undefined}
@@ -166,7 +167,7 @@
 			<label>
 				Name
 				<input
-					name="name"
+					name="name" maxlength={LIMITS.name}
 					required
 					value={failedForm === 'addDog' ? (v.name ?? '') : ''}
 					aria-invalid={nameInvalid('addDog') ? 'true' : undefined}

@@ -117,12 +117,19 @@ const rained = await book([pepper], d1, '17:00', 30);
 await walks('POST', `/walks/${rained.walk_id}/cancel`, { reason: 'bad_weather' });
 await book([biscuit], d2, '10:00', 30, 'Vet check first, then a short loop.');
 
+const weekly = await walks('POST', '/series', {
+	weekdays: ['monday', 'thursday'], start_time: '11:00', time_zone: tz, duration_minutes: 45, dog_ids: [mango.dog_id],
+	notes: 'Side gate, code 2210.', start_date: shiftDay(today, 8)
+});
+await walks('POST', `/series/${weekly.series_id}/pause`, { from: shiftDay(today, 22), to: shiftDay(today, 28), reason: 'client_request' });
+
 const seed = {
 	today,
 	tz,
 	seededAt: new Date().toISOString(),
 	clients: { alice: alice.client_id, ben: ben.client_id, chloe: chloe.client_id },
 	dogs: { biscuit: biscuit.dog_id, rex: rex.dog_id, mango: mango.dog_id, pepper: pepper.dog_id },
+	series: { weekly: weekly.series_id },
 	walks: { completed: early.walk_id, inProgress: inProgress.walk_id, scheduled: scheduled.walk_id, cancelled: rained.walk_id }
 };
 mkdirSync(dirname(out), { recursive: true });

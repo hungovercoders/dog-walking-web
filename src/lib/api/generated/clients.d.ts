@@ -46,7 +46,7 @@ export interface paths {
         post?: never;
         /**
          * Remove a client
-         * @description Permanently removes a client and every dog that belongs to them, archived or not. To keep the record, archive them instead. A client whose dog is booked on an open walk (scheduled or in progress) is not removed: complete or cancel that walk first. Their closed walks stay in the walk history without their notes and completion_notes, which are erased because they may describe the client or their home.
+         * @description Permanently removes a client and every dog that belongs to them, archived or not. To keep the record, archive them instead. A client whose dog is booked on an open walk (scheduled or in progress) is not removed: complete or cancel that walk first. One whose dog has a series that has not ended is not either: end the series. Their closed walks stay in the walk history without their notes and completion_notes, which are erased because they may describe the client or their home.
          */
         delete: operations["deleteClient"];
         options?: never;
@@ -71,7 +71,7 @@ export interface paths {
         put?: never;
         /**
          * Archive a client
-         * @description Takes a client who is no longer walked for off the roster without losing their record: archived_at is set on them and on each of their dogs that was not archived already. They can still be fetched, updated, restored or deleted. Archiving an archived client changes nothing. Refused while one of their dogs is booked on an open walk, as removing them is.
+         * @description Takes a client who is no longer walked for off the roster without losing their record: archived_at is set on them and on each of their dogs that was not archived already. They can still be fetched, updated, restored or deleted. Archiving an archived client changes nothing. Refused while one of their dogs is booked on an open walk, as removing them is, or has a series that has not ended.
          */
         post: operations["archiveClient"];
         delete?: never;
@@ -144,7 +144,7 @@ export interface paths {
         post?: never;
         /**
          * Remove a dog
-         * @description Permanently removes a dog, archived or not. To keep the record, archive it instead. A dog booked on an open walk (scheduled or in progress) is not removed: complete or cancel that walk first. Closed walks are history and are not touched.
+         * @description Permanently removes a dog, archived or not. To keep the record, archive it instead. A dog booked on an open walk (scheduled or in progress), or on a series that has not ended, is not removed: complete or cancel that walk, or end the series, first. Closed walks are history and are not touched.
          */
         delete: operations["deleteDog"];
         options?: never;
@@ -169,7 +169,7 @@ export interface paths {
         put?: never;
         /**
          * Archive a dog
-         * @description Takes a dog that is no longer walked off the roster without losing its record, so its past walks still show its name. It cannot be booked while archived. Archiving an archived dog changes nothing. Refused while the dog is booked on an open walk, as removing it is.
+         * @description Takes a dog that is no longer walked off the roster without losing its record, so its past walks still show its name. It cannot be booked while archived. Archiving an archived dog changes nothing. Refused while the dog is booked on an open walk or has a series that has not ended, as removing it is.
          */
         post: operations["archiveDog"];
         delete?: never;
@@ -225,7 +225,7 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         Problem: {
-            /** @description Machine-readable reason, lower_snake_case (e.g. invalid_client, client_not_found, dog_not_found, dog_has_open_walks, client_archived, unauthenticated). */
+            /** @description Machine-readable reason, lower_snake_case (e.g. invalid_client, client_not_found, dog_not_found, dog_has_open_walks, dog_has_series, client_archived, unauthenticated). */
             error_code: string;
             /** @description Human-readable explanation of the failure. */
             message: string;
@@ -351,7 +351,7 @@ export interface components {
                 "application/json": components["schemas"]["Problem"];
             };
         };
-        /** @description A dog to be removed or archived is booked on an open walk (error_code dog_has_open_walks). */
+        /** @description A dog to be removed or archived is booked on an open walk (error_code dog_has_open_walks), or on a series that has not ended (error_code dog_has_series). */
         DogHasOpenWalks: {
             headers: {
                 [name: string]: unknown;
@@ -423,7 +423,7 @@ export interface operations {
                     "application/json": components["schemas"]["Client"];
                 };
             };
-            /** @description Invalid client - a blank name, or an email that is not an email address. */
+            /** @description Invalid client - a blank name, an email that is not an email address, or text over its limit. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -506,7 +506,7 @@ export interface operations {
                     "application/json": components["schemas"]["Client"];
                 };
             };
-            /** @description Invalid update - a blank name, or an email that is not an email address. */
+            /** @description Invalid update - a blank name, an email that is not an email address, or text over its limit. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -625,7 +625,7 @@ export interface operations {
                     "application/json": components["schemas"]["Dog"];
                 };
             };
-            /** @description Invalid dog - a blank name, a date_of_birth in the future, a client_id that is not one of the walker's clients or is an archived one, or an unknown or repeated caution. */
+            /** @description Invalid dog - a blank name, a date_of_birth in the future, a client_id that is not one of the walker's clients or is an archived one, an unknown or repeated caution, or text over its limit. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -708,7 +708,7 @@ export interface operations {
                     "application/json": components["schemas"]["Dog"];
                 };
             };
-            /** @description Invalid update - a blank name, a date_of_birth in the future, or an unknown or repeated caution. */
+            /** @description Invalid update - a blank name, a date_of_birth in the future, an unknown or repeated caution, or text over its limit. */
             400: {
                 headers: {
                     [name: string]: unknown;

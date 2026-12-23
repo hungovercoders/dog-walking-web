@@ -8,6 +8,7 @@ export interface Seed {
 	seededAt: string;
 	clients: Record<'alice' | 'ben' | 'chloe', string>;
 	dogs: Record<'biscuit' | 'rex' | 'mango' | 'pepper', string>;
+	series: Record<'weekly', string>;
 	walks: Record<'completed' | 'inProgress' | 'scheduled' | 'cancelled', string>;
 }
 
@@ -20,6 +21,8 @@ export const pages: { name: string; path: string }[] = [
 	{ name: 'walk-in-progress', path: `/walks/${seed.walks.inProgress}` },
 	{ name: 'walk-completed', path: `/walks/${seed.walks.completed}` },
 	{ name: 'walk-new', path: '/walks/new' },
+	{ name: 'series', path: '/series' },
+	{ name: 'series-detail', path: `/series/${seed.series.weekly}` },
 	{ name: 'clients', path: '/clients' },
 	{ name: 'client-detail', path: `/clients/${seed.clients.alice}` },
 	{ name: 'dog-detail', path: `/dogs/${seed.dogs.pepper}` },
