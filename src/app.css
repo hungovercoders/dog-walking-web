@@ -148,6 +148,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offs
 	.primary-nav a .icon { width: 24px; height: 24px; }
 	.primary-nav a[aria-current='page'] { background: transparent; color: var(--brand); font-weight: 700; }
 	.primary-nav a[aria-current='page'] .icon { stroke-width: 2.4; }
+	/* What is scrolled or tabbed to stops above the tab bar, not under it. */
+	html { scroll-padding-bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom) + var(--space-2)); }
 	main { padding-bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom) + var(--space-5)); }
 }
 
@@ -388,3 +390,6 @@ dialog.sheet h2 { margin: 0; }
 .summary strong { font-size: var(--text-lg); }
 
 .auth { display: grid; place-items: center; padding: var(--space-5) 0; }
+
+.site-footer { margin-top: var(--space-5); text-align: center; font-size: var(--text-sm); }
+.site-footer a { display: inline-flex; align-items: center; min-height: var(--target); color: var(--muted); }

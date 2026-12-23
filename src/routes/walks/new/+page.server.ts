@@ -1,5 +1,6 @@
-import { redirect } from '@sveltejs/kit';
+import { fail, redirect } from '@sveltejs/kit';
 import { actionFail, api, loadError, str } from '$lib/server/api';
+import { overlapWarning } from '$lib/server/overlap';
 import { loadRoster } from '$lib/server/roster';
 import { parseDayKey, readTimeZone, zonedLocalToIso } from '$lib/api';
 import { chosenDuration, defaultStart, fieldOf, sameTimeNextWeek } from '$lib/ui/schedule';
@@ -54,7 +55,10 @@ export const actions: Actions = {
 		if (!Number.isInteger(duration) || duration < 1) return invalid('duration_minutes', 'Enter the walk length in whole minutes.');
 		if (dog_ids.length === 0) return invalid('dog_ids', 'Pick at least one dog.');
 
-		const { walks } = await api(event);
+		const apis = await api(event);
+		const { walks } = apis;
+		const overlap = await overlapWarning(event, apis, { scheduled_at, duration_minutes: duration, dog_ids }, str(data, 'accept_overlap'));
+		if (overlap) return fail(409, { overlap, values });
 		const res = await walks.POST('/walks', { body: { scheduled_at, duration_minutes: duration, dog_ids, notes } });
 		if (res.error || !res.data) {
 			const field = isProblem(res.error) ? fieldOf(res.error.message) : undefined;

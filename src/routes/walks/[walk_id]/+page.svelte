@@ -2,7 +2,9 @@
 	import { enhance } from '$app/forms';
 	import { CANCELLATION_REASONS, formatAge, formatDateTime, formatDuration, formatTime, isoToZonedLocal } from '$lib/api';
 	import CancelSheet from '$lib/components/CancelSheet.svelte';
+	import SendUpdate from '$lib/components/SendUpdate.svelte';
 	import WalkTimer from '$lib/components/WalkTimer.svelte';
+	import OverlapWarning from '$lib/ui/OverlapWarning.svelte';
 	import DogAvatar from '$lib/ui/DogAvatar.svelte';
 	import Icon from '$lib/ui/Icon.svelte';
 	import Status from '$lib/ui/Status.svelte';
@@ -10,6 +12,7 @@
 	import { feedback } from '$lib/ui/enhance';
 	import { joinMeta } from '$lib/ui/format';
 	import { buildRoster, dogsByClient, walkParty } from '$lib/ui/roster';
+	import { walkUpdates } from '$lib/ui/summary';
 	import { isOpen, reasonLabel } from '$lib/ui/walk';
 	import type { ActionData, PageData } from './$types';
 
@@ -23,6 +26,9 @@
 	const names = $derived(party.dogs.map((d) => d.name).join(', '));
 	const label = $derived(`${formatTime(walk.scheduled_at, data.locale, data.tz)} walk with ${names}`);
 	const failed = $derived(form?.values as { form?: string; field?: string; completion_notes?: string } | undefined);
+	/** What the reschedule form held when it was sent back, else the walk as it is. */
+	const edit = $derived((failed?.form === 'update' ? form?.values : undefined) as { scheduled_at?: string; duration_minutes?: string; dog_ids?: string[]; notes?: string } | undefined);
+	const overlap = $derived(form && 'overlap' in form ? form.overlap : undefined);
 	const reason = $derived(reasonLabel(walk.cancellation_reason));
 
 	let sheet = $state<CancelSheet>();
@@ -90,6 +96,12 @@
 	</details>
 {/if}
 
+{#if walk.status === 'completed'}
+	{#each walkUpdates(walk, party, data) as update (update.client.client_id)}
+		<SendUpdate {update} />
+	{/each}
+{/if}
+
 <h2 class="section-label">Dogs</h2>
 {#each party.dogs as d (d.id)}
 	<article class="card dog-row">
@@ -127,21 +139,22 @@
 			{#if form?.message && failed?.form === 'update'}<p class="problem" id="update-error" role="alert">{form.message}</p>{/if}
 			<form class="stack" method="POST" action="?/update" use:enhance={feedback({ success: 'Walk updated', reset: false, after: (r) => { if (r.type === 'success') editing = false; } })}>
 				<label>When
-					<input type="datetime-local" name="scheduled_at" value={isoToZonedLocal(walk.scheduled_at, data.tz)}
+					<input type="datetime-local" name="scheduled_at" value={edit?.scheduled_at ?? isoToZonedLocal(walk.scheduled_at, data.tz)}
 						aria-invalid={failed?.field === 'scheduled_at' ? 'true' : undefined} aria-describedby={failed?.field === 'scheduled_at' ? 'update-error' : undefined} />
 				</label>
-				<label>Duration (minutes) <input type="number" name="duration_minutes" min="1" value={walk.duration_minutes} /></label>
+				<label>Duration (minutes) <input type="number" name="duration_minutes" min="1" value={edit?.duration_minutes ?? walk.duration_minutes} /></label>
 				<fieldset aria-describedby={failed?.field === 'dog_ids' ? 'update-error' : undefined}>
 					<legend>Dogs</legend>
 					{#each pickerGroups as group (group.client?.client_id ?? 'none')}
 						<div class="meta">{group.client?.name ?? 'Other'}</div>
 						{#each group.dogs as dog (dog.dog_id)}
-							<label class="check"><input type="checkbox" name="dog_ids" value={dog.dog_id} checked={walk.dog_ids.includes(dog.dog_id)} />{dog.name}</label>
+							<label class="check"><input type="checkbox" name="dog_ids" value={dog.dog_id} checked={(edit?.dog_ids ?? walk.dog_ids).includes(dog.dog_id)} />{dog.name}</label>
 						{/each}
 					{/each}
 				</fieldset>
-				<label>Notes <textarea name="notes">{walk.notes ?? ''}</textarea></label>
+				<label>Notes <textarea name="notes">{edit?.notes ?? walk.notes ?? ''}</textarea></label>
 				<div class="actions"><button>Save changes</button></div>
+				{#if overlap}<OverlapWarning {...overlap} action="Save anyway" />{/if}
 			</form>
 		</div>
 	</details>

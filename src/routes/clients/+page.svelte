@@ -58,6 +58,7 @@
 			<label>Phone <input name="phone" type="tel" autocomplete="off" value={v.phone ?? ''} /></label>
 			<label>Address <input name="address" autocomplete="off" value={v.address ?? ''} /></label>
 			<label>Notes <textarea name="notes" placeholder="Access, keys, preferences">{v.notes ?? ''}</textarea></label>
+			<p class="meta">Let your client know you keep their details here: <a href="/privacy">privacy</a>.</p>
 			<div class="actions"><button>Add client</button></div>
 		</form>
 	</section>

@@ -5,8 +5,10 @@ import { env } from '$env/dynamic/private';
 import { resolveLocale } from '$lib/api';
 import { safeRedirectPath } from '$lib/server/redirect';
 
-/** Routes a signed-out visitor may see. Everything else needs a session. */
+/** Pages for signing in, for signed-out visitors only. Everything else needs a session. */
 const PUBLIC_ROUTES = [/^\/sign-in(\/|$)/, /^\/sign-up(\/|$)/];
+/** Pages anyone may read, signed in or not. */
+const OPEN_ROUTES = [/^\/privacy\/?$/];
 
 // Built once: the handler carries Clerk's options and clients.
 const clerkHandle = withClerkHandler();
@@ -27,6 +29,7 @@ const clerk: Handle = ({ event, resolve }) => {
 };
 
 const guard: Handle = ({ event, resolve }) => {
+	if (OPEN_ROUTES.some((re) => re.test(event.url.pathname))) return resolve(event);
 	const isPublic = PUBLIC_ROUTES.some((re) => re.test(event.url.pathname));
 	if (isPublic && env.API_DEV_BEARER) {
 		// Clerk's components are not mounted in dev-bearer mode; there is

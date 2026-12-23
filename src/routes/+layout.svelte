@@ -64,6 +64,7 @@
 	</header>
 	<main>
 		{@render children()}
+		<footer class="site-footer"><a href="/privacy">Privacy</a></footer>
 	</main>
 	<Toaster />
 {/snippet}
