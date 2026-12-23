@@ -18,6 +18,7 @@ export const pages: { name: string; path: string }[] = [
 	{ name: 'today', path: '/' },
 	{ name: 'walks-week', path: '/walks' },
 	{ name: 'walk-in-progress', path: `/walks/${seed.walks.inProgress}` },
+	{ name: 'walk-completed', path: `/walks/${seed.walks.completed}` },
 	{ name: 'walk-new', path: '/walks/new' },
 	{ name: 'clients', path: '/clients' },
 	{ name: 'client-detail', path: `/clients/${seed.clients.alice}` },

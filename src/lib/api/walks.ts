@@ -20,7 +20,7 @@ export const CANCELLATION_REASONS: readonly { value: CancellationReason; label: 
 export type WalksApi = ReturnType<typeof createWalksApi>;
 
 /**
- * A typed client for the Walks API (walks/v1.0.0). Every call carries the
+ * A typed client for the Walks API (walks/v1.1.0). Every call carries the
  * walker's bearer token; the API scopes every walk to that walker.
  */
 export function createWalksApi(baseUrl: string, token: string, fetchImpl: typeof fetch = fetch) {

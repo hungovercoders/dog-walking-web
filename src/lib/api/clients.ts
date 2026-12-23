@@ -11,7 +11,7 @@ export type UpdateDogRequest = ClientsComponents['schemas']['UpdateDogRequest'];
 export type ClientsApi = ReturnType<typeof createClientsApi>;
 
 /**
- * A typed client for the Clients API (clients/v1.0.0). Every call carries the
+ * A typed client for the Clients API (clients/v1.1.0). Every call carries the
  * walker's bearer token; the API scopes every record to that walker.
  */
 export function createClientsApi(baseUrl: string, token: string, fetchImpl: typeof fetch = fetch) {

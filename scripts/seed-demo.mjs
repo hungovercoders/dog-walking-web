@@ -103,7 +103,7 @@ const d2 = shiftDay(today, 2);
 await book([mango], yesterday, '16:00', 45);
 const early = await book([pepper], d0, '07:30', 30, 'Quiet route, avoid the park.');
 await walks('POST', `/walks/${early.walk_id}/start`);
-await walks('POST', `/walks/${early.walk_id}/complete`, { notes: 'Calm today, no reactions.' });
+await walks('POST', `/walks/${early.walk_id}/complete`, { completion_notes: 'Calm today, no reactions.' });
 const inProgress = await book([biscuit, rex], d0, '09:00', 45, 'Meet at the park gate.');
 await walks('POST', `/walks/${inProgress.walk_id}/start`);
 const scheduled = await book([mango], d0, '13:30', 60, 'Frisbee in Bute Park.');
