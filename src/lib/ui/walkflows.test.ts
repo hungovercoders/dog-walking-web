@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Client, Dog, Walk } from '$lib/api';
 import { buildRoster, dogsByClient, pickupLine, shortAddress, walkParty } from './roster';
-import { dayLine, daySummary, nowOrNext, restOfDay, summaryText } from './today';
+import { dayLine, daySummary, needsFinishing, nowOrNext, restOfDay, summaryText } from './today';
 import { progressNote, walkProgress } from './progress';
 import { chosenDuration, defaultStart, fieldOf, sameTimeNextWeek } from './schedule';
 import { applyFilter, apiStatus, parseWeekFilter, weekDays } from './week';
@@ -65,6 +65,25 @@ describe('today', () => {
 		expect(nowOrNext(day)?.walk_id).toBe('b');
 		expect(nowOrNext(day.filter((w) => w.status !== 'in_progress'))?.walk_id).toBe('e');
 		expect(nowOrNext([walk('x', '2026-10-22T06:30:00Z', 'completed')])).toBeUndefined();
+	});
+	it('prefers a walk still in progress from an earlier day over the next scheduled one', () => {
+		const overdue = [
+			walk('old', '2026-10-20T08:00:00Z', 'in_progress'),
+			walk('late', '2026-10-21T22:30:00Z', 'in_progress'),
+			walk('missed', '2026-10-21T08:00:00Z', 'scheduled')
+		];
+		const idle = day.filter((w) => w.status !== 'in_progress');
+		expect(nowOrNext(idle, overdue)?.walk_id).toBe('late');
+		// Today's own walk in progress still wins, and a missed one never becomes Next.
+		expect(nowOrNext(day, overdue)?.walk_id).toBe('b');
+		expect(nowOrNext(idle, [overdue[2]])?.walk_id).toBe('e');
+		expect(nowOrNext([], [overdue[2]])).toBeUndefined();
+	});
+	it('lists walks to finish oldest first, without the one shown as Now', () => {
+		const overdue = [walk('m', '2026-10-21T08:00:00Z', 'scheduled'), walk('p', '2026-10-20T08:00:00Z', 'in_progress'), walk('q', '2026-10-19T08:00:00Z', 'scheduled')];
+		expect(needsFinishing(overdue).map((w) => w.walk_id)).toEqual(['q', 'p', 'm']);
+		expect(needsFinishing(overdue, overdue[1]).map((w) => w.walk_id)).toEqual(['q', 'm']);
+		expect(needsFinishing([])).toEqual([]);
 	});
 	it('lists the rest as a checklist: open by time, then done, then cancelled', () => {
 		expect(restOfDay(day, nowOrNext(day)).map((w) => w.walk_id)).toEqual(['e', 'c', 'a', 'd']);

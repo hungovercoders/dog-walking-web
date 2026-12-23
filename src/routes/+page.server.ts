@@ -10,10 +10,22 @@ export const load: PageServerLoad = async (event) => {
 	// Today and the six days after it, in every status: today needs its
 	// completed and cancelled walks for the summary, the rest are filtered.
 	const { from, to } = dayWindow(today, 7, tz);
-	const [walksRes, roster] = await Promise.all([
+	// Walks from any earlier day that were never completed or cancelled. The API
+	// filters on one status at a time, so each open status is its own call.
+	const openBeforeToday = (status: 'scheduled' | 'in_progress') =>
+		walks.GET('/walks', { params: { query: { scheduled_to: from, status } } });
+	const [walksRes, scheduledRes, inProgressRes, roster] = await Promise.all([
 		walks.GET('/walks', { params: { query: { scheduled_from: from, scheduled_to: to } } }),
+		openBeforeToday('scheduled'),
+		openBeforeToday('in_progress'),
 		loadRoster(clients)
 	]);
 	if (walksRes.error || !walksRes.data) loadError(walksRes.response.status, walksRes.error);
-	return { walks: walksRes.data.walks, ...roster };
+	if (scheduledRes.error || !scheduledRes.data) loadError(scheduledRes.response.status, scheduledRes.error);
+	if (inProgressRes.error || !inProgressRes.data) loadError(inProgressRes.response.status, inProgressRes.error);
+	return {
+		walks: walksRes.data.walks,
+		overdue: [...scheduledRes.data.walks, ...inProgressRes.data.walks],
+		...roster
+	};
 };

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
-	import { formatDuration, formatTime, type Walk } from '$lib/api';
+	import { formatDateTime, formatDuration, formatTime, type Walk } from '$lib/api';
 	import Icon from '$lib/ui/Icon.svelte';
 	import Status from '$lib/ui/Status.svelte';
 	import { feedback } from '$lib/ui/enhance';
@@ -10,12 +10,19 @@
 	import { isOpen, reasonLabel } from '$lib/ui/walk';
 	import CancelSheet from './CancelSheet.svelte';
 
-	let { walk, roster, hero = false }: { walk: Walk; roster: Roster; hero?: boolean } = $props();
+	interface Props {
+		walk: Walk;
+		roster: Roster;
+		hero?: boolean;
+		/** Left open on an earlier day: show the day, and offer Complete before Start. */
+		overdue?: boolean;
+	}
+	let { walk, roster, hero = false, overdue = false }: Props = $props();
 
 	const tz = $derived(page.data.tz as string);
 	const locale = $derived(page.data.locale as string);
 	const party = $derived(walkParty(walk, roster));
-	const time = $derived(formatTime(walk.scheduled_at, locale, tz));
+	const time = $derived((overdue ? formatDateTime : formatTime)(walk.scheduled_at, locale, tz));
 	const names = $derived(party.dogs.map((d) => d.name).join(', '));
 	const open = $derived(isOpen(walk.status));
 	const href = $derived(`/walks/${walk.walk_id}`);
@@ -77,7 +84,7 @@
 
 	{#if open}
 		<div class="actions above">
-			{#if walk.status === 'scheduled'}
+			{#if walk.status === 'scheduled' && !overdue}
 				<form class="inline-form" method="POST" action="{href}?/start&redirect_to={back}" use:enhance={feedback({ success: 'Walk started', toastErrors: true })}>
 					<button><Icon name="play" />Start</button>
 				</form>
@@ -90,9 +97,15 @@
 				<summary class="button secondary icon-only" aria-label="More actions for the {time} walk"><Icon name="more" /></summary>
 				<div class="menu-panel">
 					{#if walk.status === 'scheduled'}
-						<form method="POST" action="{href}?/complete&redirect_to={back}" use:enhance={feedback({ success: 'Walk completed', toastErrors: true })}>
-							<button><Icon name="check" />Mark completed without starting</button>
-						</form>
+						{#if overdue}
+							<form method="POST" action="{href}?/start&redirect_to={back}" use:enhance={feedback({ success: 'Walk started', toastErrors: true })}>
+								<button><Icon name="play" />Start</button>
+							</form>
+						{:else}
+							<form method="POST" action="{href}?/complete&redirect_to={back}" use:enhance={feedback({ success: 'Walk completed', toastErrors: true })}>
+								<button><Icon name="check" />Mark completed without starting</button>
+							</form>
+						{/if}
 						<a href="{href}?edit=1#reschedule"><Icon name="edit" />Reschedule</a>
 					{/if}
 					<a class="danger-item" href="{href}?cancel=1#cancel" onclick={openCancel}><Icon name="x" />Cancel walk…</a>

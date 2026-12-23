@@ -4,7 +4,7 @@
 	import Icon from '$lib/ui/Icon.svelte';
 	import { formatDay, formatShortDay, groupByDay, localDayKey } from '$lib/api';
 	import { buildRoster } from '$lib/ui/roster';
-	import { dayLine, daySummary, nowOrNext, restOfDay, summaryText } from '$lib/ui/today';
+	import { dayLine, daySummary, needsFinishing, nowOrNext, restOfDay, summaryText } from '$lib/ui/today';
 	import { isOpen } from '$lib/ui/walk';
 	import type { PageData } from './$types';
 
@@ -13,7 +13,10 @@
 	const roster = $derived(buildRoster(data.dogs, data.clients));
 	const todays = $derived(data.walks.filter((w) => localDayKey(w.scheduled_at, data.tz) === data.today));
 	const summary = $derived(daySummary(todays));
-	const focus = $derived(nowOrNext(todays));
+	const focus = $derived(nowOrNext(todays, data.overdue));
+	const inProgress = $derived(focus?.status === 'in_progress');
+	const unfinished = $derived(needsFinishing(data.overdue, focus));
+	const focusIsToday = $derived(todays.some((w) => w.walk_id === focus?.walk_id));
 	const rest = $derived(restOfDay(todays, focus));
 	const comingUp = $derived(
 		groupByDay(
@@ -30,6 +33,22 @@
 	<a class="button" href="/walks/new?day={data.today}"><Icon name="plus" />Schedule</a>
 </div>
 
+{#if todays.length}
+	<p class="summary"><strong>{summaryText(summary)}</strong></p>
+{/if}
+
+{#if focus && inProgress}
+	<h2 class="section-label">Now</h2>
+	<WalkCard walk={focus} {roster} hero overdue={!focusIsToday} />
+{/if}
+
+{#if unfinished.length}
+	<h2 class="section-label">Needs finishing</h2>
+	{#each unfinished as walk (walk.walk_id)}
+		<WalkCard {walk} {roster} overdue />
+	{/each}
+{/if}
+
 {#if data.dogs.length === 0}
 	<EmptyState message="No dogs yet. Add a client and their dogs to start booking walks." href="/clients" action="Add a client" />
 {:else if todays.length === 0}
@@ -42,15 +61,13 @@
 		</div>
 	</EmptyState>
 {:else}
-	<p class="summary"><strong>{summaryText(summary)}</strong></p>
-
-	{#if focus}
-		<h2 class="section-label">{focus.status === 'in_progress' ? 'Now' : 'Next'}</h2>
+	{#if focus && !inProgress}
+		<h2 class="section-label">Next</h2>
 		<WalkCard walk={focus} {roster} hero />
 	{/if}
 
 	{#if rest.length}
-		<h2 class="section-label">{focus ? 'Rest of today' : 'Today'}</h2>
+		<h2 class="section-label">{focusIsToday ? 'Rest of today' : 'Today'}</h2>
 		{#each rest as walk (walk.walk_id)}
 			<WalkCard {walk} {roster} />
 		{/each}
