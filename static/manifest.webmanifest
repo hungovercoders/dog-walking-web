@@ -1,0 +1,16 @@
+{
+	"name": "Dog Walking",
+	"short_name": "Dog Walking",
+	"description": "Today's walks, clients and dogs",
+	"id": "/",
+	"start_url": "/",
+	"scope": "/",
+	"display": "standalone",
+	"background_color": "#f6f6f4",
+	"theme_color": "#1f6f5f",
+	"icons": [
+		{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+		{ "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+		{ "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+	]
+}

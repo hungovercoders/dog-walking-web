@@ -5,6 +5,7 @@
 	import { formatDay, formatShortDay, groupByDay, localDayKey } from '$lib/api';
 	import { buildRoster } from '$lib/ui/roster';
 	import { dayLine, daySummary, needsFinishing, nowOrNext, restOfDay, summaryText } from '$lib/ui/today';
+	import { connection } from '$lib/offline/connection.svelte';
 	import { isOpen } from '$lib/ui/walk';
 	import type { PageData } from './$types';
 
@@ -24,6 +25,19 @@
 			data.tz
 		)
 	);
+
+	// Keep today, and every walk shown for it, to read without a connection.
+	$effect(() => {
+		if (!data.walker) return;
+		const shown = [...todays, ...data.overdue];
+		connection.keepToday({
+			walker: data.walker,
+			day: data.today,
+			paths: ['/', ...new Set(shown.map((w) => `/walks/${w.walk_id}`))],
+			// The time, to ten minutes, so that "last updated" keeps up on a quiet day.
+			content: JSON.stringify([Math.floor(data.serverNow / 600_000), data.walks, data.overdue, data.dogs, data.clients])
+		});
+	});
 </script>
 
 <svelte:head><title>Today · Dog Walking</title></svelte:head>

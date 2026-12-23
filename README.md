@@ -132,6 +132,21 @@ artifact; for a private API repository it needs an `API_REPO_TOKEN` secret
 with read access to it. The browser clock is fixed 15 minutes after the seed
 ran, so in-progress timings are the same on every run.
 
+## Offline
+
+The app installs to a phone's home screen (`static/manifest.webmanifest`), and
+Today and its walks can be read without a connection. Opening Today makes the
+service worker (`src/service-worker.ts`) save that page and the pages of the walks
+on it. Pages still come from the server first; the saved copy is used when that
+fails, or takes more than 8 seconds, with a notice saying when it was last updated.
+
+The copy holds addresses and access notes, so `src/lib/offline/saved.ts` deletes it
+when the day ends, when the sign-in page is reached, and when another walker signs
+in. Anything that changes a walk needs a connection: nothing is queued.
+
+There is no service worker under `npm run dev`. To try it, run `npm run build` and
+`npx vite preview`; `e2e/offline.spec.ts` tests it that way.
+
 ## Security headers
 
 `svelte.config.js` holds the content security policy: the app itself, plus the

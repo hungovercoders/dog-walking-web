@@ -15,6 +15,8 @@ export const load: LayoutServerLoad = ({ locals, cookies, request }) => {
 		locale: resolveLocale(request.headers.get('accept-language')),
 		today: todayKey(tz),
 		signedIn: Boolean(locals.auth().userId),
+		/** Whose data the copy kept for offline is; never shown. */
+		walker: locals.auth().userId ?? null,
 		...(devBearer ? {} : buildClerkProps(locals.auth()))
 	};
 };

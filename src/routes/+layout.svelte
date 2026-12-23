@@ -2,11 +2,13 @@
 	import '../app.css';
 	import { page } from '$app/state';
 	import { invalidateAll } from '$app/navigation';
-	import { browser } from '$app/environment';
+	import { browser, dev } from '$app/environment';
 	import { ClerkProvider, UserButton } from 'svelte-clerk';
 	import type { Snippet } from 'svelte';
 	import Icon, { type IconName } from '$lib/ui/Icon.svelte';
 	import BrandMark from '$lib/ui/BrandMark.svelte';
+	import OfflineNotice from '$lib/offline/OfflineNotice.svelte';
+	import { connection } from '$lib/offline/connection.svelte';
 	import Toaster from '$lib/ui/Toaster.svelte';
 	import type { LayoutData } from './$types';
 
@@ -24,6 +26,15 @@
 		tzSynced = true;
 		document.cookie = `tz=${encodeURIComponent(zone)}; path=/; max-age=31536000; SameSite=Lax`;
 		invalidateAll();
+	});
+
+	$effect(() => {
+		if (!dev && 'serviceWorker' in navigator) void navigator.serviceWorker.register('/service-worker.js');
+		return connection.watch();
+	});
+	// Signed out, or about to sign in as someone: nothing may be left to read.
+	$effect(() => {
+		if (!data.signedIn || page.url.pathname.startsWith('/sign-')) connection.forget();
 	});
 
 	const nav: { href: string; label: string; icon: IconName }[] = [
@@ -63,6 +74,7 @@
 		{/if}
 	</header>
 	<main>
+		<OfflineNotice />
 		{@render children()}
 		<footer class="site-footer"><a href="/privacy">Privacy</a></footer>
 	</main>

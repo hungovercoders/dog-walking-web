@@ -24,6 +24,8 @@ export const load: PageServerLoad = async (event) => {
 	if (scheduledRes.error || !scheduledRes.data) loadError(scheduledRes.response.status, scheduledRes.error);
 	if (inProgressRes.error || !inProgressRes.data) loadError(inProgressRes.response.status, inProgressRes.error);
 	return {
+		/** When this was read, for the notice shown on a copy opened offline. */
+		serverNow: Date.now(),
 		walks: walksRes.data.walks,
 		overdue: [...scheduledRes.data.walks, ...inProgressRes.data.walks],
 		...roster
